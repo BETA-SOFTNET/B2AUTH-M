@@ -22,6 +22,8 @@ class MacOsLoginView extends StatefulWidget {
 class _MacOsLoginViewState extends State<MacOsLoginView> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _emailFocusNode = FocusNode();
+  final _passwordFocusNode = FocusNode();
   final _loginNotifier = LoginNotifier();
   bool _obscurePassword = true;
   bool _isLoading = false;
@@ -30,6 +32,8 @@ class _MacOsLoginViewState extends State<MacOsLoginView> {
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _emailFocusNode.dispose();
+    _passwordFocusNode.dispose();
     _loginNotifier.dispose();
     super.dispose();
   }
@@ -117,90 +121,102 @@ class _MacOsLoginViewState extends State<MacOsLoginView> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(MacOsTheme.radiusMedium),
-          ),
-          title: const Text(
-            'Two-Factor Verification',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Enter the 6-digit OTP code sent to your registered contact:',
-                style: TextStyle(fontSize: 13, color: MacOsTheme.textSecondary),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: otpController,
-                keyboardType: TextInputType.number,
-                maxLength: 6,
-                decoration: InputDecoration(
-                  hintText: '123456',
-                  filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(MacOsTheme.radiusSmall),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel', style: TextStyle(color: MacOsTheme.textSecondary)),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: MacOsTheme.brandBlue,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(MacOsTheme.radiusSmall),
-                ),
-              ),
-              onPressed: verifying
-                  ? null
-                  : () async {
-                      final otp = otpController.text.trim();
-                      if (otp.length < 4) return;
-                      final messenger = ScaffoldMessenger.of(context);
-                      setDialogState(() => verifying = true);
-                      final res = await _loginNotifier.verifyOtp(otp);
-                      if (ctx.mounted) {
-                        setDialogState(() => verifying = false);
-                      }
+        builder: (context, setDialogState) {
+          Future<void> submitOtp() async {
+            final otp = otpController.text.trim();
+            if (otp.length < 4 || verifying) return;
+            final messenger = ScaffoldMessenger.of(context);
+            setDialogState(() => verifying = true);
+            final res = await _loginNotifier.verifyOtp(otp);
+            if (ctx.mounted) {
+              setDialogState(() => verifying = false);
+            }
 
-                      if (res['success'] == true) {
-                        if (ctx.mounted) Navigator.pop(ctx);
-                        _onLoginSuccess(res['email'] ?? _emailController.text, res['accessToken'] ?? '');
-                      } else {
-                        messenger.showSnackBar(
-                          SnackBar(
-                            content: Text(res['message'] ?? 'Invalid OTP code'),
-                            backgroundColor: MacOsTheme.error,
-                          ),
-                        );
-                      }
-                    },
-              child: verifying
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                    )
-                  : const Text('Verify & Login', style: TextStyle(color: Colors.white)),
+            if (res['success'] == true) {
+              if (ctx.mounted) Navigator.pop(ctx);
+              _onLoginSuccess(res['email'] ?? _emailController.text, res['accessToken'] ?? '');
+            } else {
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(res['message'] ?? 'Invalid OTP code'),
+                  backgroundColor: MacOsTheme.error,
+                ),
+              );
+            }
+          }
+
+          return CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.enter): submitOtp,
+              const SingleActivator(LogicalKeyboardKey.numpadEnter): submitOtp,
+            },
+            child: AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(MacOsTheme.radiusMedium),
+              ),
+              title: const Text(
+                'Two-Factor Verification',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Enter the 6-digit OTP code sent to your registered contact:',
+                    style: TextStyle(fontSize: 13, color: MacOsTheme.textSecondary),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: otpController,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    autofocus: true,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => submitOtp(),
+                    decoration: InputDecoration(
+                      hintText: '123456',
+                      filled: true,
+                      fillColor: const Color(0xFFF8FAFC),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(MacOsTheme.radiusSmall),
+                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancel', style: TextStyle(color: MacOsTheme.textSecondary)),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: MacOsTheme.brandBlue,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(MacOsTheme.radiusSmall),
+                    ),
+                  ),
+                  onPressed: verifying ? null : submitOtp,
+                  child: verifying
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text('Verify & Login', style: TextStyle(color: Colors.white)),
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 
   void _handleSignIn() async {
+    if (_isLoading) return;
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
@@ -208,6 +224,7 @@ class _MacOsLoginViewState extends State<MacOsLoginView> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please enter your email')),
       );
+      _emailFocusNode.requestFocus();
       return;
     }
 
@@ -215,6 +232,7 @@ class _MacOsLoginViewState extends State<MacOsLoginView> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please enter your password')),
       );
+      _passwordFocusNode.requestFocus();
       return;
     }
 
@@ -302,59 +320,73 @@ class _MacOsLoginViewState extends State<MacOsLoginView> {
     final emailController = TextEditingController(text: _emailController.text);
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        scrollable: true,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(MacOsTheme.radiusMedium),
-        ),
-        title: const Text(
-          'Reset Password',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Enter your account email to receive a password reset link:',
-              style: TextStyle(fontSize: 13, color: MacOsTheme.textSecondary),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: emailController,
-              decoration: InputDecoration(
-                hintText: 'user@example.com',
-                filled: true,
-                fillColor: const Color(0xFFF8FAFC),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(MacOsTheme.radiusSmall),
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: MacOsTheme.textSecondary)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
+      builder: (ctx) {
+        void submitReset() {
+          Navigator.pop(ctx);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Password reset instructions sent if email exists.'),
               backgroundColor: MacOsTheme.brandBlue,
             ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Password reset instructions sent if email exists.'),
+          );
+        }
+
+        return CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.enter): submitReset,
+            const SingleActivator(LogicalKeyboardKey.numpadEnter): submitReset,
+          },
+          child: AlertDialog(
+            scrollable: true,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(MacOsTheme.radiusMedium),
+            ),
+            title: const Text(
+              'Reset Password',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Enter your account email to receive a password reset link:',
+                  style: TextStyle(fontSize: 13, color: MacOsTheme.textSecondary),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: emailController,
+                  autofocus: true,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => submitReset(),
+                  decoration: InputDecoration(
+                    hintText: 'user@example.com',
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(MacOsTheme.radiusSmall),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel', style: TextStyle(color: MacOsTheme.textSecondary)),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
                   backgroundColor: MacOsTheme.brandBlue,
                 ),
-              );
-            },
-            child: const Text('Send Reset Link', style: TextStyle(color: Colors.white)),
+                onPressed: submitReset,
+                child: const Text('Send Reset Link', style: TextStyle(color: Colors.white)),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -364,7 +396,16 @@ class _MacOsLoginViewState extends State<MacOsLoginView> {
     final isCompact = screenWidth < 500;
     final canPop = Navigator.canPop(context);
 
-    return PopScope(
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.enter): () {
+          if (!_isLoading) _handleSignIn();
+        },
+        const SingleActivator(LogicalKeyboardKey.numpadEnter): () {
+          if (!_isLoading) _handleSignIn();
+        },
+      },
+      child: PopScope(
       canPop: canPop,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !canPop) {
@@ -508,6 +549,18 @@ class _MacOsLoginViewState extends State<MacOsLoginView> {
                         alignment: Alignment.centerLeft,
                         child: TextField(
                           controller: _emailController,
+                          focusNode: _emailFocusNode,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          onSubmitted: (_) {
+                            if (_emailController.text.trim().isEmpty) {
+                              if (!_isLoading) _handleSignIn();
+                            } else if (_passwordController.text.trim().isEmpty) {
+                              _passwordFocusNode.requestFocus();
+                            } else {
+                              if (!_isLoading) _handleSignIn();
+                            }
+                          },
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
@@ -551,7 +604,12 @@ class _MacOsLoginViewState extends State<MacOsLoginView> {
                             Expanded(
                               child: TextField(
                                 controller: _passwordController,
+                                focusNode: _passwordFocusNode,
                                 obscureText: _obscurePassword,
+                                textInputAction: TextInputAction.done,
+                                onSubmitted: (_) {
+                                  if (!_isLoading) _handleSignIn();
+                                },
                                 style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w500,
@@ -736,6 +794,7 @@ class _MacOsLoginViewState extends State<MacOsLoginView> {
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 }
