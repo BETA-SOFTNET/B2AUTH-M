@@ -5,6 +5,7 @@ import '../../core/providers/account_provider.dart';
 import '../../core/models/user_account.dart';
 import '../../screens/auth/notifiers/auth_notifier.dart';
 import '../../widgets/profile_avatar.dart';
+import '../../widgets/make_primary_dialogs.dart';
 import '../theme/macos_theme.dart';
 
 class MacOsDashboardView extends StatefulWidget {
@@ -55,10 +56,6 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
       }
     }
     final accounts = uniqueAccountsMap.values.toList();
-    final primaryAccount = accounts.firstWhere(
-      (a) => a.isPrimary,
-      orElse: () => selectedUser,
-    );
 
     // Dynamic categorisation based on live API accountType
     final businessAccounts = accounts.where((a) => a.isBusiness).toList();
@@ -101,19 +98,19 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
             ),
             child: Row(
               children: [
-                // Primary Account Circular Profile Avatar
+                // Account Circular Profile Avatar
                 ProfileAvatar(
-                  letter: primaryAccount.avatarLetter.isNotEmpty
-                      ? primaryAccount.avatarLetter
-                      : (primaryAccount.name.isNotEmpty
-                          ? primaryAccount.name[0].toUpperCase()
-                          : (primaryAccount.email.isNotEmpty
-                              ? primaryAccount.email[0].toUpperCase()
+                  letter: selectedUser.avatarLetter.isNotEmpty
+                      ? selectedUser.avatarLetter
+                      : (selectedUser.name.isNotEmpty
+                          ? selectedUser.name[0].toUpperCase()
+                          : (selectedUser.email.isNotEmpty
+                              ? selectedUser.email[0].toUpperCase()
                               : 'U')),
-                  imageUrl: primaryAccount.effectiveAvatarUrl ?? primaryAccount.avatarUrl,
-                  imagePath: primaryAccount.profileImagePath,
+                  imageUrl: selectedUser.effectiveAvatarUrl ?? selectedUser.avatarUrl,
+                  imagePath: selectedUser.profileImagePath,
                   size: 44,
-                  backgroundColor: const Color(0xFF6B46C1),
+                  backgroundColor: selectedUser.isBusiness ? const Color(0xFF3B82F6) : const Color(0xFF6B46C1),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -121,21 +118,27 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        primaryAccount.email,
+                        selectedUser.email,
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
                           color: MacOsTheme.textPrimary,
                         ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
                       Row(
                         children: [
-                          Text(
-                            primaryAccount.username.isNotEmpty ? primaryAccount.username : 'user',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: MacOsTheme.textTertiary,
+                          Flexible(
+                            child: Text(
+                              selectedUser.username.isNotEmpty
+                                  ? selectedUser.username
+                                  : (selectedUser.name.isNotEmpty ? selectedUser.name : 'user'),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: MacOsTheme.textTertiary,
+                              ),
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           const SizedBox(width: 6),
@@ -160,31 +163,37 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
                     ],
                   ),
                 ),
-                // Green PRIMARY Badge matching screenshot
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: MacOsTheme.successLight,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: MacOsTheme.successBorder, width: 1.0),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: const [
-                      Icon(Icons.workspace_premium_outlined, color: MacOsTheme.success, size: 14),
-                      SizedBox(width: 6),
-                      Text(
-                        'PRIMARY',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: MacOsTheme.success,
-                          letterSpacing: 0.8,
+                const SizedBox(width: 12),
+                // Green PRIMARY Badge or "Make Primary" button matching screenshot
+                if (selectedUser.isPrimary)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: MacOsTheme.successLight,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: MacOsTheme.successBorder, width: 1.0),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const [
+                        Icon(Icons.workspace_premium_outlined, color: MacOsTheme.success, size: 14),
+                        SizedBox(width: 6),
+                        Text(
+                          'PRIMARY',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: MacOsTheme.success,
+                            letterSpacing: 0.8,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                  )
+                else
+                  MakePrimaryButton(
+                    onPressed: () => showMakePrimaryModal(context, account: selectedUser),
                   ),
-                ),
               ],
             ),
           ),
@@ -457,6 +466,15 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
                               ],
                             ),
                           ),
+                          if (!acc.isPrimary && !isCurrent) ...[
+                            MakePrimaryButton(
+                              fontSize: 11,
+                              iconSize: 13,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              onPressed: () => showMakePrimaryModal(context, account: acc),
+                            ),
+                            const SizedBox(width: 10),
+                          ],
                           Container(
                             width: 32,
                             height: 32,

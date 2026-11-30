@@ -3,12 +3,8 @@ import 'package:provider/provider.dart';
 import '../../core/providers/account_provider.dart';
 import '../../core/models/user_account.dart';
 import '../../widgets/profile_avatar.dart';
+import '../../widgets/make_primary_dialogs.dart';
 import 'linked_apps_page.dart';
-import '../../core/services/user_profile_api_service.dart';
-import '../../core/services/local_storage_service.dart';
-import '../auth/notifiers/auth_notifier.dart';
-import 'package:url_launcher/url_launcher.dart';
-import '../../core/services/cashfree_digilocker_api_service.dart';
 
 class DashboardPage extends StatefulWidget {
   final Function(int)? onSwitchTab;
@@ -19,8 +15,6 @@ class DashboardPage extends StatefulWidget {
 }
 
 class _DashboardPageState extends State<DashboardPage> {
-  final UserProfileApiService _userProfileApiService = UserProfileApiService();
-  final CashfreeDigiLockerApiService _cashfreeService = CashfreeDigiLockerApiService();
   void _showFeedback(String message) {
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -245,62 +239,11 @@ class _DashboardPageState extends State<DashboardPage> {
                           ),
                         )
                       else
-                        OutlinedButton(
-                          onPressed: () async {
-                            final token = context.read<AuthNotifier>().accessToken ?? LocalStorageService.getString('access_token') ?? '';
-                            final verificationId = 'verif_${DateTime.now().millisecondsSinceEpoch}';
-
-                            // 1. Initiate DigiLocker verification with Cashfree API
-                            final urlRes = await _cashfreeService.createDigiLockerUrl(
-                              verificationId: verificationId,
-                              documents: ['AADHAAR', 'PAN', 'DRIVING_LICENSE'],
-                              redirectUrl: 'b2auth://callback',
-                              userAccessToken: token,
-                            );
-
-                            final String webUrl = (urlRes.data != null && urlRes.data['url'] != null)
-                                ? urlRes.data['url'].toString()
-                                : 'https://sandbox.cashfree.com/verification/digilocker/web?verification_id=$verificationId';
-
-                            try {
-                              final Uri targetUri = Uri.parse(webUrl);
-                              if (await canLaunchUrl(targetUri)) {
-                                await launchUrl(targetUri, mode: LaunchMode.externalApplication);
-                              } else {
-                                await launchUrl(targetUri, mode: LaunchMode.platformDefault);
-                              }
-                            } catch (e) {
-                              debugPrint('Could not launch Cashfree DigiLocker URL: $e');
-                            }
-
-                            // 2. Sync primary account locally and update user profile on backend API
-                            await _userProfileApiService.setPrimaryEmail(
-                              accessToken: token,
-                              email: acc.email,
-                            );
-
-                            accountProvider.setPrimary(acc.id);
-                            accountProvider.switchAccount(acc.id);
-
-                            if (mounted) {
-                              _showFeedback('${acc.email} verified via DigiLocker & set as Primary! 🎉');
-                            }
-                          },
-                          style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Color(0xFFE5E7EB)),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
-                          child: const Text(
-                            'Make Primary',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF374151),
-                            ),
-                          ),
+                        MakePrimaryButton(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          fontSize: 11,
+                          iconSize: 13,
+                          onPressed: () => showMakePrimaryModal(context, account: acc),
                         ),
                     ],
                   ),
@@ -473,14 +416,17 @@ class _DashboardPageState extends State<DashboardPage> {
                             children: [
                               Row(
                                 children: [
-                                  Text(
-                                    account.displayName.isNotEmpty
-                                        ? account.displayName
-                                        : account.name,
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF111827),
+                                  Flexible(
+                                    child: Text(
+                                      account.displayName.isNotEmpty
+                                          ? account.displayName
+                                          : account.name,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF111827),
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                   if (isSelected) ...[
@@ -504,10 +450,23 @@ class _DashboardPageState extends State<DashboardPage> {
                                   fontSize: 13,
                                   color: Color(0xFF6B7280),
                                 ),
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
                           ),
                         ),
+
+                        // Make Primary button for non-primary identity
+                        if (!account.isPrimary && !isSelected) ...[
+                          const SizedBox(width: 8),
+                          MakePrimaryButton(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            fontSize: 10,
+                            iconSize: 12,
+                            onPressed: () => showMakePrimaryModal(context, account: account),
+                          ),
+                          const SizedBox(width: 4),
+                        ],
 
                         // Chevron arrow for unselected
                         if (!isSelected)
