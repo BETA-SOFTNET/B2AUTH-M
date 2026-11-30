@@ -295,11 +295,14 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                     ),
                   ],
                 ),
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
                     // Header with title and Close (X) button
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -529,8 +532,10 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                 ),
               ),
             ),
-          );
-        },
+          ),
+        ),
+      );
+    },
       ),
     );
   }
@@ -620,7 +625,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
         builder: (modalCtx, setDialogState) {
           return Dialog(
             backgroundColor: Colors.transparent,
-            insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+            insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 450),
               child: Container(
@@ -636,11 +641,14 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                     ),
                   ],
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(22),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                     // Header Row
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1086,8 +1094,10 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                 ),
               ),
             ),
-          );
-        },
+          ),
+        ),
+      );
+    },
       ),
     );
   }
@@ -1238,103 +1248,203 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
             boxShadow: MacOsTheme.cardShadow,
           ),
           padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              // Row 1: Password
-              Row(
+          child: LayoutBuilder(
+            builder: (context, cardConstraints) {
+              final bool isCardNarrow = cardConstraints.maxWidth < 360;
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFF0F4FE),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.lock_outline_rounded, color: MacOsTheme.brandBlue, size: 20),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        Text('Password', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MacOsTheme.textPrimary)),
-                        SizedBox(height: 2),
-                        Text('A secure password helps protect your B2Auth account.', style: TextStyle(fontSize: 12, color: MacOsTheme.textTertiary)),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    onPressed: _showPasswordChangeDialog,
-                    icon: const Icon(Icons.edit_outlined, size: 14, color: MacOsTheme.brandBlue),
-                    label: const Text('Change', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: MacOsTheme.brandBlue)),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Color(0xFFC7D2FE)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    ),
-                  ),
-                ],
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 14),
-                child: Divider(height: 1, color: MacOsTheme.border),
-              ),
-              // Row 2: 2-Step Verification
-              Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFF0F4FE),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.shield_outlined, color: MacOsTheme.brandBlue, size: 20),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  // Row 1: Password
+                  if (isCardNarrow) ...[
+                    Row(
                       children: [
-                        const Text('2-Step Verification', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MacOsTheme.textPrimary)),
-                        const SizedBox(height: 2),
-                        Text(
-                          security.is2FAEnabled ? 'On' : 'Off',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: security.is2FAEnabled ? MacOsTheme.success : MacOsTheme.error,
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFF0F4FE),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.lock_outline_rounded, color: MacOsTheme.brandBlue, size: 18),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Text(
+                            'Password',
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MacOsTheme.textPrimary),
+                          ),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _showPasswordChangeDialog,
+                          icon: const Icon(Icons.edit_outlined, size: 13, color: MacOsTheme.brandBlue),
+                          label: const Text('Change', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: MacOsTheme.brandBlue)),
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: Color(0xFFC7D2FE)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    onPressed: _show2FaWizard,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: MacOsTheme.brandBlue,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'A secure password helps protect your B2Auth account.',
+                      style: TextStyle(fontSize: 11.5, color: MacOsTheme.textTertiary),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                  ] else ...[
+                    Row(
                       children: [
-                        const Icon(Icons.shield_rounded, size: 14, color: Colors.white),
-                        const SizedBox(width: 6),
-                        Text(
-                          security.is2FAEnabled ? 'Manage' : 'Enable',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFF0F4FE),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.lock_outline_rounded, color: MacOsTheme.brandBlue, size: 20),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: const [
+                              Text('Password', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MacOsTheme.textPrimary)),
+                              SizedBox(height: 2),
+                              Text('A secure password helps protect your B2Auth account.', style: TextStyle(fontSize: 12, color: MacOsTheme.textTertiary)),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          onPressed: _showPasswordChangeDialog,
+                          icon: const Icon(Icons.edit_outlined, size: 14, color: MacOsTheme.brandBlue),
+                          label: const Text('Change', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: MacOsTheme.brandBlue)),
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: Color(0xFFC7D2FE)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          ),
                         ),
                       ],
                     ),
+                  ],
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 14),
+                    child: Divider(height: 1, color: MacOsTheme.border),
                   ),
+                  // Row 2: 2-Step Verification
+                  if (isCardNarrow) ...[
+                    Row(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFF0F4FE),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.shield_outlined, color: MacOsTheme.brandBlue, size: 18),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('2-Step Verification', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MacOsTheme.textPrimary)),
+                              const SizedBox(height: 2),
+                              Text(
+                                security.is2FAEnabled ? 'On' : 'Off',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: security.is2FAEnabled ? MacOsTheme.success : MacOsTheme.error,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        ElevatedButton(
+                          onPressed: _show2FaWizard,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: MacOsTheme.brandBlue,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.shield_rounded, size: 13, color: Colors.white),
+                              const SizedBox(width: 4),
+                              Text(
+                                security.is2FAEnabled ? 'Manage' : 'Enable',
+                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ] else ...[
+                    Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFF0F4FE),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.shield_outlined, color: MacOsTheme.brandBlue, size: 20),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('2-Step Verification', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MacOsTheme.textPrimary)),
+                              const SizedBox(height: 2),
+                              Text(
+                                security.is2FAEnabled ? 'On' : 'Off',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: security.is2FAEnabled ? MacOsTheme.success : MacOsTheme.error,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          onPressed: _show2FaWizard,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: MacOsTheme.brandBlue,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.shield_rounded, size: 14, color: Colors.white),
+                              const SizedBox(width: 6),
+                              Text(
+                                security.is2FAEnabled ? 'Manage' : 'Enable',
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
-              ),
-            ],
+              );
+            },
           ),
         ),
       ],
@@ -1523,88 +1633,105 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                   : Builder(
                       builder: (context) {
                         final visibleDevices = _showAllSessions ? _devices : _devices.take(6).toList();
-                        return Column(
-                          children: [
-                            ...visibleDevices.asMap().entries.map((entry) {
-                              final idx = entry.key;
-                              final dev = entry.value;
+                        return LayoutBuilder(
+                          builder: (context, sessionConstraints) {
+                            final bool isNarrowSession = sessionConstraints.maxWidth < 340;
 
-                              return Column(
-                                children: [
-                                  if (idx > 0) const Divider(height: 16, color: MacOsTheme.border),
-                                  Row(
+                            return Column(
+                              children: [
+                                ...visibleDevices.asMap().entries.map((entry) {
+                                  final idx = entry.key;
+                                  final dev = entry.value;
+
+                                  return Column(
                                     children: [
-                                      Container(
-                                        width: 36,
-                                        height: 36,
-                                        decoration: const BoxDecoration(
-                                          color: Color(0xFFF0F4FE),
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: const Icon(Icons.computer_rounded, color: MacOsTheme.brandBlue, size: 18),
-                                      ),
-                                      const SizedBox(width: 14),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(dev['name'] ?? 'Unknown Device', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MacOsTheme.textPrimary), overflow: TextOverflow.ellipsis),
-                                            const SizedBox(height: 2),
-                                            Text(dev['details'] ?? '', style: const TextStyle(fontSize: 11.5, color: MacOsTheme.textTertiary), overflow: TextOverflow.ellipsis),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      TextButton.icon(
-                                        onPressed: () => _terminateSession(dev['id']),
-                                        icon: const Icon(Icons.logout_rounded, size: 13, color: Color(0xFFDC2626)),
-                                        label: const Text('Sign Out', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFFDC2626))),
-                                        style: TextButton.styleFrom(
-                                          backgroundColor: const Color(0xFFFEF2F2),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(6),
-                                            side: const BorderSide(color: Color(0xFFFEE2E2)),
+                                      if (idx > 0) const Divider(height: 16, color: MacOsTheme.border),
+                                      Row(
+                                        children: [
+                                          Container(
+                                            width: 36,
+                                            height: 36,
+                                            decoration: const BoxDecoration(
+                                              color: Color(0xFFF0F4FE),
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: const Icon(Icons.computer_rounded, color: MacOsTheme.brandBlue, size: 18),
                                           ),
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                        ),
+                                          const SizedBox(width: 14),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(dev['name'] ?? 'Unknown Device', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MacOsTheme.textPrimary), overflow: TextOverflow.ellipsis),
+                                                const SizedBox(height: 2),
+                                                Text(dev['details'] ?? '', style: const TextStyle(fontSize: 11.5, color: MacOsTheme.textTertiary), overflow: TextOverflow.ellipsis),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Tooltip(
+                                            message: 'Sign Out',
+                                            child: TextButton(
+                                              onPressed: () => _terminateSession(dev['id']),
+                                              style: TextButton.styleFrom(
+                                                backgroundColor: const Color(0xFFFEF2F2),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius: BorderRadius.circular(6),
+                                                  side: const BorderSide(color: Color(0xFFFEE2E2)),
+                                                ),
+                                                padding: EdgeInsets.symmetric(horizontal: isNarrowSession ? 8 : 10, vertical: 6),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Icon(Icons.logout_rounded, size: 13, color: Color(0xFFDC2626)),
+                                                  if (!isNarrowSession) ...[
+                                                    const SizedBox(width: 4),
+                                                    const Text('Sign Out', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFFDC2626))),
+                                                  ],
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ],
+                                  );
+                                }),
+                                if (_devices.length > 6) ...[
+                                  const Divider(height: 16, color: MacOsTheme.border),
+                                  InkWell(
+                                    onTap: () {
+                                      setState(() => _showAllSessions = !_showAllSessions);
+                                    },
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 6),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            _showAllSessions ? 'Show less' : 'Show more (${_devices.length - 6} more)',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: MacOsTheme.brandBlue,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Icon(
+                                            _showAllSessions ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                                            size: 16,
+                                            color: MacOsTheme.brandBlue,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ],
-                              );
-                            }),
-                            if (_devices.length > 6) ...[
-                              const Divider(height: 16, color: MacOsTheme.border),
-                              InkWell(
-                                onTap: () {
-                                  setState(() => _showAllSessions = !_showAllSessions);
-                                },
-                                borderRadius: BorderRadius.circular(6),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 6),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        _showAllSessions ? 'Show less' : 'Show more (${_devices.length - 6} more)',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: MacOsTheme.brandBlue,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Icon(
-                                        _showAllSessions ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
-                                        size: 16,
-                                        color: MacOsTheme.brandBlue,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
+                              ],
+                            );
+                          },
                         );
                       },
                     ),
@@ -1659,88 +1786,105 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                   : Builder(
                       builder: (context) {
                         final visibleApps = _showAllExternalApps ? _externalApps : _externalApps.take(6).toList();
-                        return Column(
-                          children: [
-                            ...visibleApps.asMap().entries.map((entry) {
-                              final idx = entry.key;
-                              final app = entry.value;
+                        return LayoutBuilder(
+                          builder: (context, appConstraints) {
+                            final bool isNarrowApp = appConstraints.maxWidth < 360;
 
-                              return Column(
-                                children: [
-                                  if (idx > 0) const Divider(height: 16, color: MacOsTheme.border),
-                                  Row(
+                            return Column(
+                              children: [
+                                ...visibleApps.asMap().entries.map((entry) {
+                                  final idx = entry.key;
+                                  final app = entry.value;
+
+                                  return Column(
                                     children: [
-                                      Container(
-                                        width: 36,
-                                        height: 36,
-                                        decoration: const BoxDecoration(
-                                          color: Color(0xFFF0F4FE),
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: const Icon(Icons.apps_rounded, color: MacOsTheme.brandBlue, size: 18),
-                                      ),
-                                      const SizedBox(width: 14),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(app['name'] ?? 'Bit Tool', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MacOsTheme.textPrimary), overflow: TextOverflow.ellipsis),
-                                            const SizedBox(height: 2),
-                                            Text(app['details'] ?? '', style: const TextStyle(fontSize: 11.5, color: MacOsTheme.textTertiary), overflow: TextOverflow.ellipsis),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      TextButton.icon(
-                                        onPressed: () => _terminateExternalSession(app['id']),
-                                        icon: const Icon(Icons.delete_outline_rounded, size: 13, color: Color(0xFFDC2626)),
-                                        label: const Text('Remove access', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFFDC2626))),
-                                        style: TextButton.styleFrom(
-                                          backgroundColor: const Color(0xFFFEF2F2),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(6),
-                                            side: const BorderSide(color: Color(0xFFFEE2E2)),
+                                      if (idx > 0) const Divider(height: 16, color: MacOsTheme.border),
+                                      Row(
+                                        children: [
+                                          Container(
+                                            width: 36,
+                                            height: 36,
+                                            decoration: const BoxDecoration(
+                                              color: Color(0xFFF0F4FE),
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: const Icon(Icons.apps_rounded, color: MacOsTheme.brandBlue, size: 18),
                                           ),
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                        ),
+                                          const SizedBox(width: 14),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(app['name'] ?? 'Bit Tool', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MacOsTheme.textPrimary), overflow: TextOverflow.ellipsis),
+                                                const SizedBox(height: 2),
+                                                Text(app['details'] ?? '', style: const TextStyle(fontSize: 11.5, color: MacOsTheme.textTertiary), overflow: TextOverflow.ellipsis),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Tooltip(
+                                            message: 'Remove access',
+                                            child: TextButton(
+                                              onPressed: () => _terminateExternalSession(app['id']),
+                                              style: TextButton.styleFrom(
+                                                backgroundColor: const Color(0xFFFEF2F2),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius: BorderRadius.circular(6),
+                                                  side: const BorderSide(color: Color(0xFFFEE2E2)),
+                                                ),
+                                                padding: EdgeInsets.symmetric(horizontal: isNarrowApp ? 8 : 10, vertical: 6),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Icon(Icons.delete_outline_rounded, size: 13, color: Color(0xFFDC2626)),
+                                                  if (!isNarrowApp) ...[
+                                                    const SizedBox(width: 4),
+                                                    const Text('Remove access', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFFDC2626))),
+                                                  ],
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ],
+                                  );
+                                }),
+                                if (_externalApps.length > 6) ...[
+                                  const Divider(height: 16, color: MacOsTheme.border),
+                                  InkWell(
+                                    onTap: () {
+                                      setState(() => _showAllExternalApps = !_showAllExternalApps);
+                                    },
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 6),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            _showAllExternalApps ? 'Show less' : 'Show more (${_externalApps.length - 6} more)',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: MacOsTheme.brandBlue,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Icon(
+                                            _showAllExternalApps ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                                            size: 16,
+                                            color: MacOsTheme.brandBlue,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ],
-                              );
-                            }),
-                            if (_externalApps.length > 6) ...[
-                              const Divider(height: 16, color: MacOsTheme.border),
-                              InkWell(
-                                onTap: () {
-                                  setState(() => _showAllExternalApps = !_showAllExternalApps);
-                                },
-                                borderRadius: BorderRadius.circular(6),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 6),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        _showAllExternalApps ? 'Show less' : 'Show more (${_externalApps.length - 6} more)',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: MacOsTheme.brandBlue,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Icon(
-                                        _showAllExternalApps ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
-                                        size: 16,
-                                        color: MacOsTheme.brandBlue,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
+                              ],
+                            );
+                          },
                         );
                       },
                     ),

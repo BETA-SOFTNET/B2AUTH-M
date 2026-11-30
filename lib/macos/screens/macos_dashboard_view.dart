@@ -102,105 +102,128 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
               border: Border.all(color: MacOsTheme.border, width: 1.0),
               boxShadow: MacOsTheme.cardShadow,
             ),
-            child: Row(
-              children: [
-                // Account Circular Profile Avatar
-                ProfileAvatar(
-                  letter: selectedUser.avatarLetter.isNotEmpty
-                      ? selectedUser.avatarLetter
-                      : (selectedUser.name.isNotEmpty
-                          ? selectedUser.name[0].toUpperCase()
-                          : (selectedUser.email.isNotEmpty
-                              ? selectedUser.email[0].toUpperCase()
-                              : 'U')),
-                  imageUrl: selectedUser.effectiveAvatarUrl ?? selectedUser.avatarUrl,
-                  imagePath: selectedUser.profileImagePath,
-                  size: 44,
-                  backgroundColor: selectedUser.isBusiness ? const Color(0xFF3B82F6) : const Color(0xFF6B46C1),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        selectedUser.email,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: MacOsTheme.textPrimary,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
+            child: LayoutBuilder(
+              builder: (context, cardConstraints) {
+                final bool isNarrow = cardConstraints.maxWidth < 360;
+
+                final avatarAndDetails = Row(
+                  children: [
+                    // Account Circular Profile Avatar
+                    ProfileAvatar(
+                      letter: selectedUser.avatarLetter.isNotEmpty
+                          ? selectedUser.avatarLetter
+                          : (selectedUser.name.isNotEmpty
+                              ? selectedUser.name[0].toUpperCase()
+                              : (selectedUser.email.isNotEmpty
+                                  ? selectedUser.email[0].toUpperCase()
+                                  : 'U')),
+                      imageUrl: selectedUser.effectiveAvatarUrl ?? selectedUser.avatarUrl,
+                      imagePath: selectedUser.profileImagePath,
+                      size: 44,
+                      backgroundColor: selectedUser.isBusiness ? const Color(0xFF3B82F6) : const Color(0xFF6B46C1),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Flexible(
-                            child: Text(
-                              selectedUser.username.isNotEmpty
-                                  ? selectedUser.username
-                                  : (selectedUser.name.isNotEmpty ? selectedUser.name : 'user'),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: MacOsTheme.textTertiary,
+                          Text(
+                            selectedUser.email,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: MacOsTheme.textPrimary,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  selectedUser.username.isNotEmpty
+                                      ? selectedUser.username
+                                      : (selectedUser.name.isNotEmpty ? selectedUser.name : 'user'),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: MacOsTheme.textTertiary,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: const BoxDecoration(
-                              color: MacOsTheme.success,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          const Text(
-                            'Active',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: MacOsTheme.textTertiary,
-                            ),
+                              const SizedBox(width: 6),
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: const BoxDecoration(
+                                  color: MacOsTheme.success,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              const Text(
+                                'Active',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: MacOsTheme.textTertiary,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                // Green PRIMARY Badge or "Make Primary" button matching screenshot
-                if (selectedUser.isPrimary)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: MacOsTheme.successLight,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: MacOsTheme.successBorder, width: 1.0),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Icon(Icons.workspace_premium_outlined, color: MacOsTheme.success, size: 14),
-                        SizedBox(width: 6),
-                        Text(
-                          'PRIMARY',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: MacOsTheme.success,
-                            letterSpacing: 0.8,
-                          ),
+                  ],
+                );
+
+                final actionBadge = selectedUser.isPrimary
+                    ? Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: MacOsTheme.successLight,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: MacOsTheme.successBorder, width: 1.0),
                         ),
-                      ],
-                    ),
-                  )
-                else
-                  MakePrimaryButton(
-                    onPressed: () => showMakePrimaryModal(context, account: selectedUser),
-                  ),
-              ],
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: const [
+                            Icon(Icons.workspace_premium_outlined, color: MacOsTheme.success, size: 14),
+                            SizedBox(width: 6),
+                            Text(
+                              'PRIMARY',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: MacOsTheme.success,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : MakePrimaryButton(
+                        onPressed: () => showMakePrimaryModal(context, account: selectedUser),
+                      );
+
+                if (isNarrow) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      avatarAndDetails,
+                      const SizedBox(height: 12),
+                      actionBadge,
+                    ],
+                  );
+                }
+
+                return Row(
+                  children: [
+                    Expanded(child: avatarAndDetails),
+                    const SizedBox(width: 12),
+                    actionBadge,
+                  ],
+                );
+              },
             ),
           ),
 

@@ -184,6 +184,7 @@ void main() {
       FlutterErrorDetails? errorDetails;
       FlutterError.onError = (details) {
         errorDetails = details;
+        oldOnError?.call(details);
       };
       addTearDown(() {
         FlutterError.onError = oldOnError;
@@ -201,8 +202,8 @@ void main() {
       expect(errorDetails, isNull);
     });
 
-    testWidgets('Full MacOsHomeShell adjusts smoothly at extreme narrow split-screen 580x600', (tester) async {
-      tester.view.physicalSize = const Size(580, 600);
+    testWidgets('Full MacOsHomeShell adjusts smoothly at extreme narrow 360x600 resolution', (tester) async {
+      tester.view.physicalSize = const Size(360, 600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
@@ -210,6 +211,7 @@ void main() {
       FlutterErrorDetails? errorDetails;
       FlutterError.onError = (details) {
         errorDetails = details;
+        oldOnError?.call(details);
       };
       addTearDown(() {
         FlutterError.onError = oldOnError;
@@ -220,10 +222,47 @@ void main() {
 
       if (errorDetails != null) {
         // ignore: avoid_print
-        print('HOMESHELL 580 OVERFLOW: ${errorDetails?.toString()}');
+        print('HOMESHELL 360 OVERFLOW: ${errorDetails?.toString()}');
       }
 
       expect(find.byType(MacOsHomeShell), findsOneWidget);
+      expect(errorDetails, isNull);
+    });
+
+    testWidgets('Add Authenticator Account dialog opens without bottom overflow on small window height (600x500)', (tester) async {
+      tester.view.physicalSize = const Size(600, 500);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final oldOnError = FlutterError.onError;
+      FlutterErrorDetails? errorDetails;
+      FlutterError.onError = (details) {
+        errorDetails = details;
+        oldOnError?.call(details);
+      };
+      addTearDown(() {
+        FlutterError.onError = oldOnError;
+      });
+
+      await tester.pumpWidget(createTestWidget(const MacOsSecurityView()));
+      await tester.pump();
+
+      // Find and tap the "Add account" button in Cloud Authenticator
+      final addBtn = find.text('Add account');
+      expect(addBtn, findsOneWidget);
+      await tester.tap(addBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      if (errorDetails != null) {
+        // ignore: avoid_print
+        print('DIALOG 500 OVERFLOW: ${errorDetails?.toString()}');
+      }
+
+      // Verify the dialog opened with all controls and zero overflow
+      expect(find.text('Add Authenticator Account'), findsOneWidget);
+      expect(find.text('Request Camera Permissions'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
       expect(errorDetails, isNull);
     });
   });

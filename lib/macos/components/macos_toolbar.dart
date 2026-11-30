@@ -453,28 +453,34 @@ class MacOsToolbar extends StatelessWidget {
                 ],
               ),
 
-              const Spacer(),
+              if (width >= 640) const Spacer() else const SizedBox(width: 8),
 
               // 2. Center Pill-shaped Segmented Tab Bar
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: MacOsTheme.pillBackground,
-                  borderRadius: BorderRadius.circular(MacOsTheme.radiusPill),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildTabPill(index: 0, label: 'Dashboard', horizontalPadding: tabHPadding),
-                    const SizedBox(width: 4),
-                    _buildTabPill(index: 1, label: 'Security', horizontalPadding: tabHPadding),
-                    const SizedBox(width: 4),
-                    _buildTabPill(index: 2, label: 'Settings', horizontalPadding: tabHPadding),
-                  ],
+              Flexible(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: MacOsTheme.pillBackground,
+                      borderRadius: BorderRadius.circular(MacOsTheme.radiusPill),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildTabPill(index: 0, label: 'Dashboard', horizontalPadding: tabHPadding),
+                        const SizedBox(width: 4),
+                        _buildTabPill(index: 1, label: 'Security', horizontalPadding: tabHPadding),
+                        const SizedBox(width: 4),
+                        _buildTabPill(index: 2, label: 'Settings', horizontalPadding: tabHPadding),
+                      ],
+                    ),
+                  ),
                 ),
               ),
 
-              const Spacer(),
+              if (width >= 640) const Spacer() else const SizedBox(width: 8),
 
               // 3. User Avatar and Profile Pill Trigger matching Screenshot 1
               MouseRegion(
@@ -483,9 +489,13 @@ class MacOsToolbar extends StatelessWidget {
                   onTap: () => _showProfilePopup(context, user, userName, avatarLetter),
                   child: Container(
                     constraints: BoxConstraints(
-                      maxWidth: width < 640 ? 76 : (width < 760 ? 110 : (width < 960 ? 140 : 180)),
+                      maxWidth: width < 450
+                          ? 38
+                          : (width < 640
+                              ? 76
+                              : (width < 760 ? 110 : (width < 960 ? 140 : 180))),
                     ),
-                    padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
+                    padding: EdgeInsets.fromLTRB(4, 4, width < 450 ? 4 : 10, 4),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(color: const Color(0xFFCBD5E1), width: 1.0),
@@ -516,12 +526,14 @@ class MacOsToolbar extends StatelessWidget {
                             ),
                           ),
                         ],
-                        const SizedBox(width: 6),
-                        const Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 18,
-                          color: Color(0xFF64748B),
-                        ),
+                        if (width >= 450) ...[
+                          const SizedBox(width: 6),
+                          const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 18,
+                            color: Color(0xFF64748B),
+                          ),
+                        ],
                       ],
                     ),
                   ),

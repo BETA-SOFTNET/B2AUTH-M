@@ -8,6 +8,9 @@ class MainFlutterWindow: NSWindow {
     self.contentViewController = flutterViewController
     self.setFrame(windowFrame, display: true)
 
+    // Enforce minimum window size for clean desktop ergonomics
+    self.minSize = NSSize(width: 480, height: 480)
+
     RegisterGeneratedPlugins(registry: flutterViewController)
 
     super.awakeFromNib()
