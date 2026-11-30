@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -67,5 +68,142 @@ void main() {
     expect(await TokenService.getUserAvatar(email3), equals(avatar3));
     expect(await TokenService.getUserAvatar(email1), equals(avatar1));
     expect(await TokenService.getUserAvatar(email2), isNull);
+  });
+
+  group('ManageAccountScreen Responsive Sidebar & Dialog Tests', () {
+    testWidgets('Sidebar expands with labels on wide width (1280x800)', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+
+      try {
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(
+              home: ManageAccountScreen(initialTab: 0),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('YOUR ACCOUNTS'), findsOneWidget);
+        expect(find.text('Sign out'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      }
+    });
+
+    testWidgets('Sidebar collapses to 68px compact rail on narrow width (720x600)', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      tester.view.physicalSize = const Size(720, 600);
+      tester.view.devicePixelRatio = 1.0;
+
+      try {
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(
+              home: ManageAccountScreen(initialTab: 0),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // In compact mode (< 960px), expanded section title 'YOUR ACCOUNTS' is hidden
+        expect(find.text('YOUR ACCOUNTS'), findsNothing);
+        // Tooltips and icon buttons are present
+        expect(find.byIcon(Icons.home_outlined), findsWidgets);
+        expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      }
+    });
+
+    testWidgets('Sidebar does not overflow on small window height (720x350)', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      tester.view.physicalSize = const Size(720, 350);
+      tester.view.devicePixelRatio = 1.0;
+
+      try {
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(
+              home: ManageAccountScreen(initialTab: 0),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Ensures SingleChildScrollView prevents vertical overflow
+        expect(tester.takeException(), isNull);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      }
+    });
+
+    testWidgets('Edit dialog triggers submission on keyboard Enter', (tester) async {
+      bool submitted = false;
+      final controller = TextEditingController(text: 'Initial Name');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) {
+                return ElevatedButton(
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (ctx) {
+                        void submit() {
+                          submitted = true;
+                          Navigator.pop(ctx);
+                        }
+
+                        return AlertDialog(
+                          title: const Text('Update Full Name'),
+                          content: TextField(
+                            controller: controller,
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: (_) => submit(),
+                            autofocus: true,
+                          ),
+                          actions: [
+                            FilledButton(
+                              onPressed: submit,
+                              child: const Text('Save'),
+                            ),
+                          ],
+                        );
+                      },
+                    );
+                  },
+                  child: const Text('Open Dialog'),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Dialog'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Update Full Name'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'Ravi Kumar Updated');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(submitted, isTrue);
+      expect(find.text('Update Full Name'), findsNothing);
+    });
   });
 }

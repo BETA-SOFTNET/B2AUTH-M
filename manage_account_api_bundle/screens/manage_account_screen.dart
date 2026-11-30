@@ -1474,9 +1474,10 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
             defaultTargetPlatform == TargetPlatform.iOS);
     final isMobile =
         isMobileDevice ||
-        (screenWidth < 800 &&
+        (screenWidth < 600 &&
             defaultTargetPlatform != TargetPlatform.macOS &&
             defaultTargetPlatform != TargetPlatform.windows);
+    final bool isCompactSidebar = screenWidth < 960;
 
     final bgColor = isDark ? const Color(0xFF1E2022) : Colors.white;
 
@@ -1509,7 +1510,10 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // Left Sidebar
-                          _buildDesktopSidebar(isDark),
+                          _buildDesktopSidebar(
+                            isDark,
+                            isCompact: isCompactSidebar,
+                          ),
 
                           // Vertical Divider
                           VerticalDivider(
@@ -1869,109 +1873,214 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // DESKTOP LEFT SIDEBAR (Exact match to Screenshots 1-5)
+  // DESKTOP LEFT SIDEBAR (Responsive Expanded or Compact Icon Rail)
+  // Zero overflow under any screen height or width minimization
   // ═══════════════════════════════════════════════════════════════════════════
-  Widget _buildDesktopSidebar(bool isDark) {
+  Widget _buildDesktopSidebar(bool isDark, {bool isCompact = false}) {
+    final sidebarWidth = isCompact ? 68.0 : 220.0;
     return Container(
-      width: 250,
+      width: sidebarWidth,
       color: isDark ? const Color(0xFF1E2022) : Colors.white,
-      padding: const EdgeInsets.only(top: 16, bottom: 20, left: 16, right: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Sidebar Tabs
-          ...List.generate(_tabs.length, (index) {
-            final tab = _tabs[index];
-            final isSelected = _selectedTab == index;
-
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: InkWell(
-                onTap: () => _onSelectTab(index),
-                borderRadius: BorderRadius.circular(24),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? (isDark
-                              ? const Color(0xFF1A73E8).withValues(alpha: 0.15)
-                              : const Color(0xFFE8F0FE))
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(24),
-                    border: isSelected
-                        ? Border.all(color: const Color(0xFF1A73E8), width: 1.5)
-                        : null,
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        isSelected ? tab.selectedIcon : tab.icon,
-                        size: 20,
-                        color: isSelected
-                            ? const Color(0xFF1A73E8)
-                            : (isDark
-                                  ? Colors.white60
-                                  : const Color(0xFF5F6368)),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
+      padding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 10 : 14,
+        vertical: 16,
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(
+                  crossAxisAlignment: isCompact
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.start,
+                  children: [
+                    if (!isCompact)
+                      const Padding(
+                        padding: EdgeInsets.only(left: 12, bottom: 12),
                         child: Text(
-                          tab.title,
+                          'YOUR ACCOUNTS',
                           style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: isSelected
-                                ? FontWeight.w500
-                                : FontWeight.w400,
-                            color: isSelected
-                                ? const Color(0xFF1A73E8)
-                                : (isDark
-                                      ? Colors.white70
-                                      : const Color(0xFF3C4043)),
-                            height: 1.25,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF5F6368),
+                            letterSpacing: 0.8,
                           ),
                         ),
                       ),
-                    ],
-                  ),
+                    ...List.generate(_tabs.length, (index) {
+                      final tab = _tabs[index];
+                      final isSelected = _selectedTab == index;
+
+                      if (isCompact) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Tooltip(
+                            message: tab.title.replaceAll('\n', ' '),
+                            preferBelow: false,
+                            child: MouseRegion(
+                              cursor: SystemMouseCursors.click,
+                              child: GestureDetector(
+                                onTap: () => _onSelectTab(index),
+                                child: Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? (isDark
+                                            ? const Color(0xFF1A73E8).withValues(alpha: 0.15)
+                                            : const Color(0xFFE8F0FE))
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: isSelected
+                                        ? Border.all(color: const Color(0xFF1A73E8), width: 1.5)
+                                        : Border.all(color: Colors.transparent, width: 1.5),
+                                  ),
+                                  child: Center(
+                                    child: Icon(
+                                      isSelected ? tab.selectedIcon : tab.icon,
+                                      size: 20,
+                                      color: isSelected
+                                          ? const Color(0xFF1A73E8)
+                                          : (isDark
+                                              ? Colors.white60
+                                              : const Color(0xFF5F6368)),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: InkWell(
+                          onTap: () => _onSelectTab(index),
+                          borderRadius: BorderRadius.circular(24),
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 44),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? (isDark
+                                      ? const Color(0xFF1A73E8).withValues(alpha: 0.15)
+                                      : const Color(0xFFE8F0FE))
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(24),
+                              border: isSelected
+                                  ? Border.all(color: const Color(0xFF1A73E8), width: 1.5)
+                                  : null,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  isSelected ? tab.selectedIcon : tab.icon,
+                                  size: 20,
+                                  color: isSelected
+                                      ? const Color(0xFF1A73E8)
+                                      : (isDark
+                                          ? Colors.white60
+                                          : const Color(0xFF5F6368)),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Text(
+                                    tab.title,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w500
+                                          : FontWeight.w400,
+                                      color: isSelected
+                                          ? const Color(0xFF1A73E8)
+                                          : (isDark
+                                              ? Colors.white70
+                                              : const Color(0xFF3C4043)),
+                                      height: 1.2,
+                                    ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+
+                    const Spacer(),
+
+                    // Bottom Sign out button
+                    if (isCompact)
+                      Tooltip(
+                        message: 'Sign out',
+                        preferBelow: false,
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: GestureDetector(
+                            onTap: _handleSignOut,
+                            child: Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: Colors.transparent,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Center(
+                                child: Icon(
+                                  Icons.logout_rounded,
+                                  size: 20,
+                                  color: isDark ? Colors.white60 : const Color(0xFF5F6368),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      InkWell(
+                        onTap: _handleSignOut,
+                        borderRadius: BorderRadius.circular(24),
+                        child: Container(
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.logout_rounded,
+                                size: 20,
+                                color: isDark ? Colors.white60 : const Color(0xFF5F6368),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Text(
+                                  'Sign out',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w400,
+                                    color: isDark ? Colors.white70 : const Color(0xFF3C4043),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-            );
-          }),
-
-          const Spacer(),
-
-          // Bottom Sign out button (Exact match to Screenshots)
-          InkWell(
-            onTap: _handleSignOut,
-            borderRadius: BorderRadius.circular(24),
-            child: Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.logout_rounded,
-                    size: 20,
-                    color: isDark ? Colors.white60 : const Color(0xFF5F6368),
-                  ),
-                  const SizedBox(width: 16),
-                  Text(
-                    'Sign out',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w400,
-                      color: isDark ? Colors.white70 : const Color(0xFF3C4043),
-                    ),
-                  ),
-                ],
-              ),
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -2200,12 +2309,16 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
               size: 16,
             ),
             const SizedBox(width: 6),
-            Text(
-              '$resolvedAccType Account',
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF1A73E8),
+            Flexible(
+              child: Text(
+                '$resolvedAccType Account',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1A73E8),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
@@ -2268,8 +2381,8 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
       children: [
         _buildHomeHeader(account, isDark, showBackButton: false),
 
-        // 2x2 Grid of Cards (or 1-column on mobile)
-        if (isMobile) ...[
+        // 2x2 Grid of Cards (or 1-column on mobile or narrow screen)
+        if (isMobile || MediaQuery.of(context).size.width < 760) ...[
           card1,
           const SizedBox(height: 20),
           card2,
@@ -5422,44 +5535,50 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     final controller = TextEditingController(text: account.name);
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Update Full Name'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'Full Name',
-            border: OutlineInputBorder(),
+      builder: (ctx) {
+        Future<void> submit() async {
+          final newName = controller.text.trim();
+          if (newName.isNotEmpty) {
+            Navigator.pop(ctx);
+            final parts = newName.split(' ');
+            final first = parts.first;
+            final last = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+            await UserRepository.updateProfile({
+              'firstName': first,
+              'lastName': last,
+              'name': newName,
+              'fullName': newName,
+            }, email: account.email);
+            await ref
+                .read(accountsProvider.notifier)
+                .updateAccountFields(account.id, name: newName);
+          }
+        }
+
+        return AlertDialog(
+          title: const Text('Update Full Name'),
+          content: TextField(
+            controller: controller,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => submit(),
+            decoration: const InputDecoration(
+              labelText: 'Full Name',
+              border: OutlineInputBorder(),
+            ),
+            autofocus: true,
           ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final newName = controller.text.trim();
-              if (newName.isNotEmpty) {
-                Navigator.pop(ctx);
-                final parts = newName.split(' ');
-                final first = parts.first;
-                final last = parts.length > 1 ? parts.sublist(1).join(' ') : '';
-                await UserRepository.updateProfile({
-                  'firstName': first,
-                  'lastName': last,
-                  'name': newName,
-                  'fullName': newName,
-                }, email: account.email);
-                await ref
-                    .read(accountsProvider.notifier)
-                    .updateAccountFields(account.id, name: newName);
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: submit,
+              child: const Text('Save'),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -5474,39 +5593,45 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     final controller = TextEditingController(text: currentVal);
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Update Nickname'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'Nickname',
-            border: OutlineInputBorder(),
+      builder: (ctx) {
+        Future<void> submit() async {
+          final val = controller.text.trim();
+          setState(() {
+            _nickname = val.isEmpty ? 'Not set' : val;
+          });
+          Navigator.pop(ctx);
+          await UserRepository.updateProfile({
+            'nickname': val,
+          }, email: targetEmail);
+          await ref
+              .read(accountsProvider.notifier)
+              .updateAccountFields(targetId, nickname: val.isEmpty ? null : val);
+        }
+
+        return AlertDialog(
+          title: const Text('Update Nickname'),
+          content: TextField(
+            controller: controller,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => submit(),
+            decoration: const InputDecoration(
+              labelText: 'Nickname',
+              border: OutlineInputBorder(),
+            ),
+            autofocus: true,
           ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final val = controller.text.trim();
-              setState(() {
-                _nickname = val.isEmpty ? 'Not set' : val;
-              });
-              Navigator.pop(ctx);
-              await UserRepository.updateProfile({
-                'nickname': val,
-              }, email: targetEmail);
-              await ref
-                  .read(accountsProvider.notifier)
-                  .updateAccountFields(targetId, nickname: val.isEmpty ? null : val);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: submit,
+              child: const Text('Save'),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -5521,39 +5646,45 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     final controller = TextEditingController(text: currentVal);
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Update Display Name'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'Display Name',
-            border: OutlineInputBorder(),
+      builder: (ctx) {
+        Future<void> submit() async {
+          final val = controller.text.trim();
+          setState(() {
+            _displayName = val.isEmpty ? 'Not set' : val;
+          });
+          Navigator.pop(ctx);
+          await UserRepository.updateProfile({
+            'displayName': val,
+          }, email: targetEmail);
+          await ref
+              .read(accountsProvider.notifier)
+              .updateAccountFields(targetId, displayName: val.isEmpty ? null : val);
+        }
+
+        return AlertDialog(
+          title: const Text('Update Display Name'),
+          content: TextField(
+            controller: controller,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => submit(),
+            decoration: const InputDecoration(
+              labelText: 'Display Name',
+              border: OutlineInputBorder(),
+            ),
+            autofocus: true,
           ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final val = controller.text.trim();
-              setState(() {
-                _displayName = val.isEmpty ? 'Not set' : val;
-              });
-              Navigator.pop(ctx);
-              await UserRepository.updateProfile({
-                'displayName': val,
-              }, email: targetEmail);
-              await ref
-                  .read(accountsProvider.notifier)
-                  .updateAccountFields(targetId, displayName: val.isEmpty ? null : val);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: submit,
+              child: const Text('Save'),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -5611,43 +5742,49 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     );
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Update Recovery Email'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'Recovery Email',
-            border: OutlineInputBorder(),
+      builder: (ctx) {
+        Future<void> submit() async {
+          final newEmail = controller.text.trim();
+          Navigator.pop(ctx);
+          setState(() => _recoveryEmail = newEmail);
+          await UserRepository.updateRecovery(
+            newEmail,
+            _phone ?? account.phone ?? '',
+            email: account.email,
+          );
+          await UserRepository.updateProfile({
+            'recoveryEmail': newEmail,
+          }, email: account.email);
+          await ref
+              .read(accountsProvider.notifier)
+              .updateAccountFields(account.id, recoveryEmail: newEmail);
+        }
+
+        return AlertDialog(
+          title: const Text('Update Recovery Email'),
+          content: TextField(
+            controller: controller,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => submit(),
+            decoration: const InputDecoration(
+              labelText: 'Recovery Email',
+              border: OutlineInputBorder(),
+            ),
+            keyboardType: TextInputType.emailAddress,
+            autofocus: true,
           ),
-          keyboardType: TextInputType.emailAddress,
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final newEmail = controller.text.trim();
-              Navigator.pop(ctx);
-              setState(() => _recoveryEmail = newEmail);
-              await UserRepository.updateRecovery(
-                newEmail,
-                _phone ?? account.phone ?? '',
-                email: account.email,
-              );
-              await UserRepository.updateProfile({
-                'recoveryEmail': newEmail,
-              }, email: account.email);
-              await ref
-                  .read(accountsProvider.notifier)
-                  .updateAccountFields(account.id, recoveryEmail: newEmail);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: submit,
+              child: const Text('Save'),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -5657,44 +5794,50 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     );
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Update Phone Number'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'Phone Number',
-            border: OutlineInputBorder(),
+      builder: (ctx) {
+        Future<void> submit() async {
+          final newPhone = controller.text.trim();
+          Navigator.pop(ctx);
+          setState(() => _phone = newPhone);
+          await UserRepository.updateRecovery(
+            _recoveryEmail ?? account.recoveryEmail ?? '',
+            newPhone,
+            email: account.email,
+          );
+          await UserRepository.updateProfile({
+            'phoneNumber': newPhone,
+            'phone': newPhone,
+          }, email: account.email);
+          await ref
+              .read(accountsProvider.notifier)
+              .updateAccountFields(account.id, phone: newPhone);
+        }
+
+        return AlertDialog(
+          title: const Text('Update Phone Number'),
+          content: TextField(
+            controller: controller,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => submit(),
+            decoration: const InputDecoration(
+              labelText: 'Phone Number',
+              border: OutlineInputBorder(),
+            ),
+            keyboardType: TextInputType.phone,
+            autofocus: true,
           ),
-          keyboardType: TextInputType.phone,
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final newPhone = controller.text.trim();
-              Navigator.pop(ctx);
-              setState(() => _phone = newPhone);
-              await UserRepository.updateRecovery(
-                _recoveryEmail ?? account.recoveryEmail ?? '',
-                newPhone,
-                email: account.email,
-              );
-              await UserRepository.updateProfile({
-                'phoneNumber': newPhone,
-                'phone': newPhone,
-              }, email: account.email);
-              await ref
-                  .read(accountsProvider.notifier)
-                  .updateAccountFields(account.id, phone: newPhone);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: submit,
+              child: const Text('Save'),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -5709,45 +5852,51 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     final controller = TextEditingController(text: currentVal);
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(isHome ? 'Update Home Address' : 'Update Work Address'),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            labelText: isHome ? 'Home Address' : 'Work Address',
-            border: const OutlineInputBorder(),
+      builder: (ctx) {
+        Future<void> submit() async {
+          final val = controller.text.trim();
+          setState(() {
+            if (isHome) {
+              _homeAddress = val.isEmpty ? 'None added' : val;
+            } else {
+              _workAddress = val.isEmpty ? 'None added' : val;
+            }
+          });
+          Navigator.pop(ctx);
+          await UserRepository.updateProfile({
+            isHome ? 'homeAddress' : 'workAddress': val,
+          }, email: targetEmail);
+          await ref.read(accountsProvider.notifier).updateAccountFields(
+                targetId,
+                homeAddress: isHome ? (val.isEmpty ? null : val) : null,
+                workAddress: !isHome ? (val.isEmpty ? null : val) : null,
+              );
+        }
+
+        return AlertDialog(
+          title: Text(isHome ? 'Update Home Address' : 'Update Work Address'),
+          content: TextField(
+            controller: controller,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => submit(),
+            decoration: InputDecoration(
+              labelText: isHome ? 'Home Address' : 'Work Address',
+              border: const OutlineInputBorder(),
+            ),
+            autofocus: true,
           ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final val = controller.text.trim();
-              setState(() {
-                if (isHome) {
-                  _homeAddress = val.isEmpty ? 'None added' : val;
-                } else {
-                  _workAddress = val.isEmpty ? 'None added' : val;
-                }
-              });
-              Navigator.pop(ctx);
-              await UserRepository.updateProfile({
-                isHome ? 'homeAddress' : 'workAddress': val,
-              }, email: targetEmail);
-              await ref.read(accountsProvider.notifier).updateAccountFields(
-                    targetId,
-                    homeAddress: isHome ? (val.isEmpty ? null : val) : null,
-                    workAddress: !isHome ? (val.isEmpty ? null : val) : null,
-                  );
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: submit,
+              child: const Text('Save'),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -5762,39 +5911,45 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     final controller = TextEditingController(text: currentVal);
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Update Occupation'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'Occupation',
-            border: OutlineInputBorder(),
+      builder: (ctx) {
+        Future<void> submit() async {
+          final val = controller.text.trim();
+          setState(() {
+            _occupation = val.isEmpty ? 'None added' : val;
+          });
+          Navigator.pop(ctx);
+          await UserRepository.updateProfile({
+            'occupation': val,
+          }, email: targetEmail);
+          await ref
+              .read(accountsProvider.notifier)
+              .updateAccountFields(targetId, occupation: val.isEmpty ? null : val);
+        }
+
+        return AlertDialog(
+          title: const Text('Update Occupation'),
+          content: TextField(
+            controller: controller,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => submit(),
+            decoration: const InputDecoration(
+              labelText: 'Occupation',
+              border: OutlineInputBorder(),
+            ),
+            autofocus: true,
           ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final val = controller.text.trim();
-              setState(() {
-                _occupation = val.isEmpty ? 'None added' : val;
-              });
-              Navigator.pop(ctx);
-              await UserRepository.updateProfile({
-                'occupation': val,
-              }, email: targetEmail);
-              await ref
-                  .read(accountsProvider.notifier)
-                  .updateAccountFields(targetId, occupation: val.isEmpty ? null : val);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: submit,
+              child: const Text('Save'),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -5809,42 +5964,48 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     final controller = TextEditingController(text: currentVal);
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Update Bio'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'Bio',
-            border: OutlineInputBorder(),
+      builder: (ctx) {
+        Future<void> submit() async {
+          final val = controller.text.trim();
+          setState(() {
+            _bio = val.isEmpty
+                ? 'Write a brief description about yourself'
+                : val;
+          });
+          Navigator.pop(ctx);
+          await UserRepository.updateProfile({
+            'bio': val,
+          }, email: targetEmail);
+          await ref
+              .read(accountsProvider.notifier)
+              .updateAccountFields(targetId, bio: val.isEmpty ? null : val);
+        }
+
+        return AlertDialog(
+          title: const Text('Update Bio'),
+          content: TextField(
+            controller: controller,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => submit(),
+            decoration: const InputDecoration(
+              labelText: 'Bio',
+              border: OutlineInputBorder(),
+            ),
+            maxLines: 3,
+            autofocus: true,
           ),
-          maxLines: 3,
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final val = controller.text.trim();
-              setState(() {
-                _bio = val.isEmpty
-                    ? 'Write a brief description about yourself'
-                    : val;
-              });
-              Navigator.pop(ctx);
-              await UserRepository.updateProfile({
-                'bio': val,
-              }, email: targetEmail);
-              await ref
-                  .read(accountsProvider.notifier)
-                  .updateAccountFields(targetId, bio: val.isEmpty ? null : val);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: submit,
+              child: const Text('Save'),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -5888,10 +6049,10 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
-// INTERACTIVE SETTING ROW WITH HOVER SUPPORT (Screenshots 3, 4, 5)
-// In Screenshot 5: Hover turns circle badge solid blue with white icon & blue chevron
+// INTERACTIVE SETTING ROW WITH CLEAN HOVER SUPPORT
+// Clean, steady icon badge without flashing, double animations, or color inverting
 // ═════════════════════════════════════════════════════════════════════════════
-class _SettingRow extends StatefulWidget {
+class _SettingRow extends StatelessWidget {
   final bool isDark;
   final IconData icon;
   final String label;
@@ -5913,123 +6074,91 @@ class _SettingRow extends StatefulWidget {
   });
 
   @override
-  State<_SettingRow> createState() => _SettingRowState();
-}
-
-class _SettingRowState extends State<_SettingRow> {
-  bool _isHovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    final hasClick = widget.onTap != null;
+    final hasClick = onTap != null;
 
-    final badgeBgColor = _isHovered && hasClick
-        ? const Color(0xFF1A73E8)
-        : (widget.isDark ? const Color(0xFF1A2A4A) : const Color(0xFFE8F0FE));
-
-    final badgeIconColor = _isHovered && hasClick
-        ? Colors.white
-        : const Color(0xFF1A73E8);
-
-    final chevronColor = _isHovered && hasClick
-        ? const Color(0xFF1A73E8)
-        : (widget.isDark ? Colors.white38 : const Color(0xFF5F6368));
+    final badgeBgColor =
+        isDark ? const Color(0xFF1A2A4A) : const Color(0xFFE8F0FE);
+    const badgeIconColor = Color(0xFF1A73E8);
+    final chevronColor =
+        isDark ? Colors.white38 : const Color(0xFF5F6368);
 
     return Column(
       children: [
-        MouseRegion(
-          cursor: hasClick
-              ? SystemMouseCursors.click
-              : SystemMouseCursors.basic,
-          onEnter: (_) {
-            if (hasClick) setState(() => _isHovered = true);
-          },
-          onExit: (_) {
-            if (hasClick) setState(() => _isHovered = false);
-          },
-          child: InkWell(
-            onTap: widget.onTap,
-            borderRadius: BorderRadius.circular(8),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-              decoration: BoxDecoration(
-                color: _isHovered && hasClick
-                    ? (widget.isDark
-                          ? const Color(0xFF2E3238)
-                          : const Color(0xFFF8F9FA))
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  // Icon Circle Badge
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: badgeBgColor,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(widget.icon, color: badgeIconColor, size: 20),
+        InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          hoverColor:
+              isDark ? const Color(0xFF2E3238) : const Color(0xFFF8F9FA),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+            child: Row(
+              children: [
+                // Icon Circle Badge (Steady, non-blinking)
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: badgeBgColor,
+                    shape: BoxShape.circle,
                   ),
-                  const SizedBox(width: 16),
+                  child: Icon(icon, color: badgeIconColor, size: 20),
+                ),
+                const SizedBox(width: 16),
 
-                  // Content Column (Upper Label, Lower Value)
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: widget.isDark
-                                ? Colors.white60
-                                : const Color(0xFF5F6368),
-                            letterSpacing: 0.5,
-                          ),
+                // Content Column (Upper Label, Lower Value)
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: isDark
+                              ? Colors.white60
+                              : const Color(0xFF5F6368),
+                          letterSpacing: 0.5,
                         ),
-                        const SizedBox(height: 3),
-                        if (widget.valueWidget != null)
-                          widget.valueWidget!
-                        else
-                          Text(
-                            widget.value ?? '',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w400,
-                              color: widget.isDark
-                                  ? Colors.white
-                                  : const Color(0xFF202124),
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 3),
+                      if (valueWidget != null)
+                        valueWidget!
+                      else
+                        Text(
+                          value ?? '',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w400,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF202124),
                           ),
-                      ],
-                    ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
                   ),
+                ),
 
-                  // Trailing Chevron
-                  if (widget.showChevron && hasClick)
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: chevronColor,
-                      size: 20,
-                    ),
-                ],
-              ),
+                // Trailing Chevron
+                if (showChevron && hasClick)
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: chevronColor,
+                    size: 20,
+                  ),
+              ],
             ),
           ),
         ),
-        if (widget.showDivider)
+        if (showDivider)
           Divider(
             height: 1,
-            color: widget.isDark
+            color: isDark
                 ? const Color(0xFF3C4043)
                 : const Color(0xFFE8EAED),
           ),
