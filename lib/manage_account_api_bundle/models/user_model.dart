@@ -83,7 +83,12 @@ class UserModel {
       phone: json['phone']?.toString() ?? json['phoneNumber']?.toString() ?? json['contact']?.toString(),
       recoveryEmail: json['recoveryEmail']?.toString() ?? json['backupEmail']?.toString(),
       backupPhone: json['backupPhone']?.toString() ?? json['recoveryPhone']?.toString(),
-      accountType: json['accountType']?.toString() ?? json['mode']?.toString() ?? json['type']?.toString(),
+      accountType: json['accountType']?.toString() ??
+          json['mode']?.toString() ??
+          json['type']?.toString() ??
+          (json['organization'] != null || json['role']?.toString().toUpperCase().contains('ORG') == true
+              ? 'BUSINESS'
+              : 'PERSONAL'),
     );
   }
 

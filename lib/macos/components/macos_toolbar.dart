@@ -60,7 +60,9 @@ class MacOsToolbar extends StatelessWidget {
                         imageUrl: user?.effectiveAvatarUrl ?? user?.avatarUrl,
                         imagePath: user?.profileImagePath,
                         size: 58,
-                        backgroundColor: const Color(0xFF6B46C1),
+                        backgroundColor: user?.isBusiness == true
+                            ? const Color(0xFF3B82F6)
+                            : const Color(0xFF6B46C1),
                       ),
                       const SizedBox(height: 12),
 
@@ -83,50 +85,57 @@ class MacOsToolbar extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
 
-                      // 3. Badges Row (BUSINESS & ✓ PRIMARY)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      // 3. Dynamic Badges Row (BUSINESS or PERSONAL & ✓ PRIMARY)
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEDE9FE),
+                              color: user?.isBusiness == true
+                                  ? const Color(0xFFEDE9FE)
+                                  : const Color(0xFFF1F5F9),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Text(
-                              'BUSINESS',
+                            child: Text(
+                              user?.isBusiness == true ? 'BUSINESS' : 'PERSONAL',
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF6366F1),
+                                color: user?.isBusiness == true
+                                    ? const Color(0xFF6366F1)
+                                    : const Color(0xFF475569),
                                 letterSpacing: 0.3,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFDCFCE7),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: const [
-                                Icon(Icons.check_rounded, size: 12, color: Color(0xFF16A34A)),
-                                SizedBox(width: 3),
-                                Text(
-                                  'PRIMARY',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF16A34A),
-                                    letterSpacing: 0.3,
+                          if (user?.isPrimary == true)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFDCFCE7),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: const [
+                                  Icon(Icons.check_rounded, size: 12, color: Color(0xFF16A34A)),
+                                  SizedBox(width: 3),
+                                  Text(
+                                    'PRIMARY',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF16A34A),
+                                      letterSpacing: 0.3,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
                         ],
                       ),
                       const SizedBox(height: 14),
@@ -229,7 +238,9 @@ class MacOsToolbar extends StatelessWidget {
                                             imageUrl: otherAcc.effectiveAvatarUrl ?? otherAcc.avatarUrl,
                                             imagePath: otherAcc.profileImagePath,
                                             size: 32,
-                                            backgroundColor: const Color(0xFF6B46C1),
+                                            backgroundColor: otherAcc.isBusiness
+                                                ? const Color(0xFF3B82F6)
+                                                : const Color(0xFF6B46C1),
                                           ),
                                           const SizedBox(width: 10),
                                           Expanded(
@@ -254,6 +265,27 @@ class MacOsToolbar extends StatelessWidget {
                                                   ),
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis,
+                                                ),
+                                                const SizedBox(height: 3),
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                                  decoration: BoxDecoration(
+                                                    color: otherAcc.isBusiness
+                                                        ? const Color(0xFFEDE9FE)
+                                                        : const Color(0xFFF1F5F9),
+                                                    borderRadius: BorderRadius.circular(6),
+                                                  ),
+                                                  child: Text(
+                                                    otherAcc.isBusiness ? 'BUSINESS' : 'PERSONAL',
+                                                    style: TextStyle(
+                                                      fontSize: 9,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: otherAcc.isBusiness
+                                                          ? const Color(0xFF6366F1)
+                                                          : const Color(0xFF475569),
+                                                      letterSpacing: 0.3,
+                                                    ),
+                                                  ),
                                                 ),
                                               ],
                                             ),

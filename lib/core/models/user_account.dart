@@ -65,6 +65,10 @@ class UserAccount {
     return null;
   }
 
+  bool get isBusiness => type == AccountType.business || type == AccountType.work;
+  bool get isPersonal => type == AccountType.personal || type == AccountType.education;
+  String get accountTypeDisplay => isBusiness ? 'BUSINESS' : 'PERSONAL';
+
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -77,6 +81,7 @@ class UserAccount {
       'website': website,
       'avatarLetter': avatarLetter,
       'type': type.index,
+      'accountType': isBusiness ? 'BUSINESS' : 'PERSONAL',
       'isPrimary': isPrimary,
       'isActive': isActive,
       'createdAt': createdAt.toIso8601String(),
@@ -108,7 +113,25 @@ class UserAccount {
               : (map['email'] != null && map['email'].toString().isNotEmpty
                   ? map['email'].toString()[0].toUpperCase()
                   : 'U')),
-      type: map['type'] != null ? AccountType.values[map['type']] : AccountType.personal,
+      type: () {
+        final rawType = map['accountType'] ?? map['type'];
+        if (rawType != null) {
+          final str = rawType.toString().trim().toUpperCase();
+          if (str.contains('BUSINESS') || str.contains('ORG') || str.contains('WORK')) {
+            return AccountType.business;
+          }
+          if (str.contains('PERSONAL')) {
+            return AccountType.personal;
+          }
+        }
+        if (map['type'] is int) {
+          final idx = map['type'] as int;
+          if (idx >= 0 && idx < AccountType.values.length) {
+            return AccountType.values[idx];
+          }
+        }
+        return AccountType.personal;
+      }(),
       isPrimary: map['isPrimary'] ?? false,
       isActive: map['isActive'] ?? true,
       createdAt: map['createdAt'] != null ? DateTime.parse(map['createdAt']) : DateTime.now(),

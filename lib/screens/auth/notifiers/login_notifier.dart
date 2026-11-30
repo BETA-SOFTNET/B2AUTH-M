@@ -164,10 +164,22 @@ class LoginNotifier extends ValueNotifier<LoginState> {
 
       if (directAccessToken != null) {
         value = value.copyWith(isLoading: false);
+        final Map<String, dynamic>? dataMap = step1Response.data is Map
+            ? (step1Response.data['data'] is Map
+                ? Map<String, dynamic>.from(step1Response.data['data'])
+                : Map<String, dynamic>.from(step1Response.data))
+            : null;
+        final rawAccountType = dataMap?['accountType']?.toString() ??
+            (dataMap?['organization'] != null ||
+                    dataMap?['role']?.toString().toUpperCase().contains('ORG') == true
+                ? 'BUSINESS'
+                : 'PERSONAL');
         return {
           'success': true,
           'accessToken': directAccessToken,
           'email': cleanEmail,
+          'accountType': rawAccountType,
+          'data': dataMap,
         };
       }
     }
@@ -199,10 +211,22 @@ class LoginNotifier extends ValueNotifier<LoginState> {
 
         final accessToken = extractToken(step2Response.data, ['accessToken', 'token', 'jwt', 'access_token']) ?? tempToken;
         value = value.copyWith(isLoading: false);
+        final Map<String, dynamic>? dataMap = step2Response.data is Map
+            ? (step2Response.data['data'] is Map
+                ? Map<String, dynamic>.from(step2Response.data['data'])
+                : Map<String, dynamic>.from(step2Response.data))
+            : null;
+        final rawAccountType = dataMap?['accountType']?.toString() ??
+            (dataMap?['organization'] != null ||
+                    dataMap?['role']?.toString().toUpperCase().contains('ORG') == true
+                ? 'BUSINESS'
+                : 'PERSONAL');
         return {
           'success': true,
           'accessToken': accessToken,
           'email': cleanEmail,
+          'accountType': rawAccountType,
+          'data': dataMap,
         };
       }
     }
@@ -271,13 +295,25 @@ class LoginNotifier extends ValueNotifier<LoginState> {
     value = value.copyWith(isLoading: false);
 
     if (response.success && response.data != null) {
-      final accessToken = (response.data is Map)
-          ? (response.data['accessToken']?.toString() ?? tempToken)
-          : tempToken;
+      final Map<String, dynamic>? dataMap = response.data is Map
+          ? (response.data['data'] is Map
+              ? Map<String, dynamic>.from(response.data['data'])
+              : Map<String, dynamic>.from(response.data))
+          : null;
+      final accessToken = dataMap?['accessToken']?.toString() ??
+          (response.data is Map ? response.data['accessToken']?.toString() : null) ??
+          tempToken;
+      final rawAccountType = dataMap?['accountType']?.toString() ??
+          (dataMap?['organization'] != null ||
+                  dataMap?['role']?.toString().toUpperCase().contains('ORG') == true
+              ? 'BUSINESS'
+              : 'PERSONAL');
       return {
         'success': true,
         'accessToken': accessToken,
         'email': value.email,
+        'accountType': rawAccountType,
+        'data': dataMap,
       };
     } else {
       final errorMsg = response.message.isNotEmpty ? response.message : 'Invalid 2FA OTP code.';

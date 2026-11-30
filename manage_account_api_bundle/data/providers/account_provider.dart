@@ -114,6 +114,11 @@ class AccountsNotifier extends StateNotifier<List<AccountModel>> {
           workAddress: (work != null && work.isNotEmpty) ? work : null,
           occupation: (occ != null && occ.isNotEmpty) ? occ : null,
           bio: (bio != null && bio.isNotEmpty) ? bio : null,
+          accountType: (isCurrentActive && userProfile?.accountType?.isNotEmpty == true)
+              ? userProfile!.accountType!
+              : (cachedSettings['accountType']?.toString() ??
+                  reg['accountType']?.toString() ??
+                  (matchingLocal.isBusiness ? 'BUSINESS' : 'PERSONAL')),
         ),
       );
     }
@@ -213,6 +218,9 @@ class AccountsNotifier extends StateNotifier<List<AccountModel>> {
           workAddress: (work != null && work.isNotEmpty) ? work : null,
           occupation: (occ != null && occ.isNotEmpty) ? occ : null,
           bio: (bio != null && bio.isNotEmpty) ? bio : null,
+          accountType: (userProfile?.accountType?.isNotEmpty == true)
+              ? userProfile!.accountType!
+              : (cachedSettings['accountType']?.toString() ?? 'PERSONAL'),
         ),
       );
     }

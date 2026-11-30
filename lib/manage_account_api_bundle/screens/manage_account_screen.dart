@@ -2175,12 +2175,16 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     );
 
     // Card 3: Account & Security -> Navigates to Screenshot 3 ("Signing in to BNX")
+    final resolvedAccType = (account.accountType.isNotEmpty
+            ? account.accountType
+            : 'PERSONAL')
+        .toUpperCase();
     final card3 = _buildHomeCard(
       isDark: isDark,
       icon: Icons.verified_user_outlined,
       title: 'Account & Security',
       subtitle:
-          'Security checkup and recommendations for your ${(account.accountType.isNotEmpty ? account.accountType : "BUSINESS").toUpperCase()} account.',
+          'Security checkup and recommendations for your $resolvedAccType account.',
       middleWidget: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
@@ -2197,7 +2201,7 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
             ),
             const SizedBox(width: 6),
             Text(
-              '${(account.accountType.isNotEmpty ? account.accountType : "BUSINESS").toUpperCase()} Account',
+              '$resolvedAccType Account',
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,

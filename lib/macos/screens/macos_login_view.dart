@@ -38,13 +38,36 @@ class _MacOsLoginViewState extends State<MacOsLoginView> {
     super.dispose();
   }
 
-  void _onLoginSuccess(String email, String accessToken) {
+  void _onLoginSuccess(
+    String email,
+    String accessToken, {
+    String? accountType,
+    Map<String, dynamic>? data,
+  }) {
     final accountProvider = context.read<AccountProvider>();
 
     final cleanEmail = email.trim();
     final cleanLower = cleanEmail.toLowerCase();
     final normalizedEmail = cleanLower.contains('@') ? cleanLower : '$cleanLower@bnxmail.com';
-    final name = cleanLower.contains('@') ? cleanLower.split('@').first : cleanLower;
+
+    // Resolve dynamic account type from API response
+    final rawAccountType = accountType ?? data?['accountType']?.toString();
+    final isBusiness = (rawAccountType != null && rawAccountType.toUpperCase().contains('BUSINESS')) ||
+        (data?['role']?.toString().toUpperCase().contains('ORG') == true) ||
+        (data?['organization'] != null);
+    final resolvedType = isBusiness ? AccountType.business : AccountType.personal;
+
+    // Resolve name from API if available
+    String name = cleanLower.contains('@') ? cleanLower.split('@').first : cleanLower;
+    final apiFirst = data?['firstName']?.toString();
+    final apiLast = data?['lastName']?.toString();
+    final apiFull = data?['fullName']?.toString();
+    final apiDisp = data?['displayName']?.toString();
+    final resolvedName = (apiFull != null && apiFull.isNotEmpty)
+        ? apiFull
+        : ((apiFirst != null && apiFirst.isNotEmpty)
+            ? '$apiFirst ${apiLast ?? ""}'.trim()
+            : name);
 
     // Check if an account for this user already exists strictly by normalized email
     UserAccount? existingAccount;
@@ -58,15 +81,15 @@ class _MacOsLoginViewState extends State<MacOsLoginView> {
     if (existingAccount == null) {
       final newAcc = UserAccount(
         id: const Uuid().v4(),
-        name: name.toUpperCase(),
-        displayName: name,
-        username: name,
+        name: resolvedName,
+        displayName: apiDisp ?? resolvedName,
+        username: data?['username']?.toString() ?? name,
         email: normalizedEmail,
-        avatarLetter: name.isNotEmpty ? name[0].toUpperCase() : 'B',
+        avatarLetter: resolvedName.isNotEmpty ? resolvedName[0].toUpperCase() : 'B',
         createdAt: DateTime.now(),
         lastUsed: DateTime.now(),
-        type: AccountType.personal,
-        avatarUrl: null,
+        type: resolvedType,
+        avatarUrl: data?['profilePictureUrl']?.toString() ?? data?['profilePicture']?.toString(),
         token: accessToken,
       );
       LocalStorageService.setAccountToken(newAcc.id, accessToken);
@@ -74,17 +97,26 @@ class _MacOsLoginViewState extends State<MacOsLoginView> {
       LocalStorageService.setString('token_$normalizedEmail', accessToken);
       LocalStorageService.setString('access_token', accessToken);
       LocalStorageService.setString('active_email', normalizedEmail);
+      LocalStorageService.setString('account_type_${newAcc.id}', resolvedType == AccountType.business ? 'BUSINESS' : 'PERSONAL');
       LocalStorageService.setSelectedAccountId(newAcc.id);
       accountProvider.addAccount(newAcc);
       existingAccount = newAcc;
     } else {
       existingAccount.token = accessToken;
       existingAccount.email = normalizedEmail;
+      existingAccount.type = resolvedType;
+      if (resolvedName.isNotEmpty && (existingAccount.name.isEmpty || existingAccount.name == name)) {
+        existingAccount.name = resolvedName;
+      }
+      if (apiDisp != null && apiDisp.isNotEmpty) {
+        existingAccount.displayName = apiDisp;
+      }
       LocalStorageService.setAccountToken(existingAccount.id, accessToken);
       LocalStorageService.setString('token_${existingAccount.id}', accessToken);
       LocalStorageService.setString('token_$normalizedEmail', accessToken);
       LocalStorageService.setString('access_token', accessToken);
       LocalStorageService.setString('active_email', normalizedEmail);
+      LocalStorageService.setString('account_type_${existingAccount.id}', resolvedType == AccountType.business ? 'BUSINESS' : 'PERSONAL');
       LocalStorageService.setSelectedAccountId(existingAccount.id);
       existingAccount.lastUsed = DateTime.now();
       accountProvider.updateAccount(existingAccount);
@@ -101,11 +133,13 @@ class _MacOsLoginViewState extends State<MacOsLoginView> {
       'email': normalizedEmail,
       'name': existingAccount.displayName.isNotEmpty ? existingAccount.displayName : existingAccount.name,
       'accessToken': accessToken,
-      'isPrimary': true,
+      'isPrimary': existingAccount.isPrimary,
+      'accountType': existingAccount.isBusiness ? 'BUSINESS' : 'PERSONAL',
     });
 
     accountProvider.switchAccount(existingAccount.id, authNotifier: context.read<AuthNotifier>());
     context.read<AuthNotifier>().loginSuccess(accessToken: accessToken, email: existingAccount.email);
+    accountProvider.fetchProfileFromApi(accessToken, targetAccountId: existingAccount.id);
 
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const HomeScreen()),
@@ -134,7 +168,12 @@ class _MacOsLoginViewState extends State<MacOsLoginView> {
 
             if (res['success'] == true) {
               if (ctx.mounted) Navigator.pop(ctx);
-              _onLoginSuccess(res['email'] ?? _emailController.text, res['accessToken'] ?? '');
+              _onLoginSuccess(
+                res['email'] ?? _emailController.text,
+                res['accessToken'] ?? '',
+                accountType: res['accountType']?.toString(),
+                data: res['data'] is Map<String, dynamic> ? res['data'] : null,
+              );
             } else {
               messenger.showSnackBar(
                 SnackBar(
@@ -244,7 +283,12 @@ class _MacOsLoginViewState extends State<MacOsLoginView> {
     if (result['requires2FA'] == true) {
       _show2FaDialog();
     } else if (result['success'] == true) {
-      _onLoginSuccess(result['email'] ?? email, result['accessToken'] ?? '');
+      _onLoginSuccess(
+        result['email'] ?? email,
+        result['accessToken'] ?? '',
+        accountType: result['accountType']?.toString(),
+        data: result['data'] is Map<String, dynamic> ? result['data'] : null,
+      );
     } else {
       final errorMsg = result['message'] ?? _loginNotifier.value.generalError ?? 'Authentication failed';
       ScaffoldMessenger.of(context).showSnackBar(

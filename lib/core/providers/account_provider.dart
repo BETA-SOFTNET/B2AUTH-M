@@ -46,6 +46,10 @@ class AccountProvider with ChangeNotifier {
     _accounts = LocalStorageService.getAccounts();
     _deduplicateAccounts();
     for (var acc in _accounts) {
+      final savedType = LocalStorageService.getString('account_type_${acc.id}');
+      if (savedType != null && savedType.isNotEmpty) {
+        acc.type = savedType.toUpperCase().contains('BUSINESS') ? AccountType.business : AccountType.personal;
+      }
       if (acc.token == null || acc.token!.isEmpty) {
         final savedTok = LocalStorageService.getAccountToken(acc.id) ??
             LocalStorageService.getString('token_${acc.id}') ??
@@ -142,12 +146,20 @@ class AccountProvider with ChangeNotifier {
             target.avatarUrl = null;
           }
 
-          if (data['accountType'] != null) {
-            final String typeStr = data['accountType'].toString().toUpperCase();
-            target.type = (typeStr == 'BUSINESS' || typeStr == 'ORG_ADMIN')
-                ? AccountType.business
-                : AccountType.personal;
-          }
+          final rawAccountType = data['accountType']?.toString().toUpperCase();
+          final hasOrg = data['organization'] != null;
+          final roleUpper = data['role']?.toString().toUpperCase();
+          final bool isBusiness = (rawAccountType != null && rawAccountType.contains('BUSINESS')) ||
+              (roleUpper != null && roleUpper.contains('ORG')) ||
+              hasOrg;
+          target.type = isBusiness ? AccountType.business : AccountType.personal;
+          LocalStorageService.setString('account_type_${target.id}', target.isBusiness ? 'BUSINESS' : 'PERSONAL');
+          TokenService.saveAccountToRegistry({
+            'id': target.id,
+            'email': target.email,
+            'name': target.displayName.isNotEmpty ? target.displayName : target.name,
+            'accountType': target.isBusiness ? 'BUSINESS' : 'PERSONAL',
+          });
         }
       }
 

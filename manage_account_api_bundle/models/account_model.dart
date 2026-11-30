@@ -125,7 +125,10 @@ class AccountModel {
       }(),
       recoveryEmail: json['recoveryEmail']?.toString() ?? json['recovery_email']?.toString(),
       phone: json['phone']?.toString() ?? json['phoneNumber']?.toString(),
-      accountType: json['accountType']?.toString() ?? 'BUSINESS',
+      accountType: json['accountType']?.toString() ??
+          (json['organization'] != null || json['role']?.toString().toUpperCase().contains('ORG') == true
+              ? 'BUSINESS'
+              : 'PERSONAL'),
       language: json['language']?.toString() ?? 'English (US)',
       accessibility: json['accessibility']?.toString() ?? 'Default',
       nickname: json['nickname']?.toString(),

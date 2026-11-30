@@ -60,46 +60,10 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
       orElse: () => selectedUser,
     );
 
-    // Filter accounts based on sidebar selection matching the design specifications
-    List<UserAccount> filteredAccounts = [];
-    IconData categoryIcon = Icons.business_center_outlined;
-    String categoryTitle = 'BUSINESS ACCOUNTS';
-    String emptyMessage = 'No business accounts found.';
-
-    switch (widget.selectedFilterIndex) {
-      case 1:
-        categoryIcon = Icons.check_circle_outline_rounded;
-        categoryTitle = 'PRIMARY ACCOUNTS';
-        emptyMessage = 'No primary accounts found.';
-        filteredAccounts = accounts.where((a) => a.isPrimary).toList();
-        break;
-      case 2:
-        categoryIcon = Icons.smartphone_rounded;
-        categoryTitle = 'BUSINESS ACCOUNTS';
-        emptyMessage = 'No business accounts found.';
-        // Shows business identities (or primary identity if it acts as the business profile)
-        filteredAccounts = accounts.where((a) => a.type == AccountType.business || a.type == AccountType.work || (accounts.length == 1 && a.id == selectedUser.id)).toList();
-        break;
-      case 3:
-        categoryIcon = Icons.person_outline_rounded;
-        categoryTitle = 'PERSONAL ACCOUNTS';
-        emptyMessage = 'No personal accounts found.';
-        filteredAccounts = accounts.where((a) => a.type == AccountType.personal && accounts.length > 1).toList();
-        break;
-      case 4:
-        categoryIcon = Icons.person_outline_rounded;
-        categoryTitle = 'CHILD ACCOUNTS';
-        emptyMessage = 'No child accounts found.';
-        filteredAccounts = [];
-        break;
-      case 0:
-      default:
-        categoryIcon = Icons.smartphone_rounded;
-        categoryTitle = 'BUSINESS ACCOUNTS';
-        emptyMessage = 'No accounts found.';
-        filteredAccounts = accounts;
-        break;
-    }
+    // Dynamic categorisation based on live API accountType
+    final businessAccounts = accounts.where((a) => a.isBusiness).toList();
+    final personalAccounts = accounts.where((a) => a.isPersonal).toList();
+    final primaryAccounts = accounts.where((a) => a.isPrimary).toList();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 36),
@@ -247,176 +211,274 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
           ),
           const SizedBox(height: 24),
 
-          // Category Subheader matching selected filter
-          Row(
-            children: [
-              Icon(categoryIcon, size: 15, color: MacOsTheme.textTertiary),
-              const SizedBox(width: 8),
-              Text(
-                categoryTitle,
+          // Render sections based on sidebar filter
+          if (widget.selectedFilterIndex == 0) ...[
+            // "All Accounts" tab -> Shows BUSINESS ACCOUNTS and PERSONAL ACCOUNTS groups dynamically
+            if (businessAccounts.isNotEmpty) ...[
+              _buildAccountSection(
+                icon: Icons.domain_outlined,
+                title: 'BUSINESS ACCOUNTS',
+                sectionAccounts: businessAccounts,
+                selectedUser: selectedUser,
+                accountProvider: accountProvider,
+              ),
+              const SizedBox(height: 24),
+            ],
+            if (personalAccounts.isNotEmpty) ...[
+              _buildAccountSection(
+                icon: Icons.person_outline_rounded,
+                title: 'PERSONAL ACCOUNTS',
+                sectionAccounts: personalAccounts,
+                selectedUser: selectedUser,
+                accountProvider: accountProvider,
+              ),
+              const SizedBox(height: 24),
+            ],
+            if (businessAccounts.isEmpty && personalAccounts.isEmpty) ...[
+              _buildAccountSection(
+                icon: Icons.mail_outline_rounded,
+                title: 'ALL ACCOUNTS',
+                sectionAccounts: [],
+                selectedUser: selectedUser,
+                accountProvider: accountProvider,
+                emptyMessage: 'No accounts logged in.',
+              ),
+            ],
+          ] else if (widget.selectedFilterIndex == 1) ...[
+            // "Primary Account" tab
+            _buildAccountSection(
+              icon: Icons.check_circle_outline_rounded,
+              title: 'PRIMARY ACCOUNTS',
+              sectionAccounts: primaryAccounts,
+              selectedUser: selectedUser,
+              accountProvider: accountProvider,
+              emptyMessage: 'No primary accounts found.',
+            ),
+          ] else if (widget.selectedFilterIndex == 2) ...[
+            // "Business Account" tab -> Only accounts that are truly Business
+            _buildAccountSection(
+              icon: Icons.domain_outlined,
+              title: 'BUSINESS ACCOUNTS',
+              sectionAccounts: businessAccounts,
+              selectedUser: selectedUser,
+              accountProvider: accountProvider,
+              emptyMessage: 'No business accounts found.',
+            ),
+          ] else if (widget.selectedFilterIndex == 3) ...[
+            // "Personal Account" tab -> Only accounts that are truly Personal
+            _buildAccountSection(
+              icon: Icons.person_outline_rounded,
+              title: 'PERSONAL ACCOUNTS',
+              sectionAccounts: personalAccounts,
+              selectedUser: selectedUser,
+              accountProvider: accountProvider,
+              emptyMessage: 'No personal accounts found.',
+            ),
+          ] else if (widget.selectedFilterIndex == 4) ...[
+            // "Child Account" tab
+            _buildAccountSection(
+              icon: Icons.person_outline_rounded,
+              title: 'CHILD ACCOUNTS',
+              sectionAccounts: [],
+              selectedUser: selectedUser,
+              accountProvider: accountProvider,
+              emptyMessage: 'No child accounts found.',
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAccountSection({
+    required IconData icon,
+    required String title,
+    required List<UserAccount> sectionAccounts,
+    required UserAccount selectedUser,
+    required AccountProvider accountProvider,
+    String? emptyMessage,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 15, color: MacOsTheme.textTertiary),
+            const SizedBox(width: 8),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: MacOsTheme.textTertiary,
+                letterSpacing: 0.8,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (sectionAccounts.isEmpty)
+          CustomPaint(
+            painter: const DashedBorderPainter(
+              color: Color(0xFFCBD5E1),
+              radius: 12.0,
+              dashWidth: 5.0,
+              dashSpace: 4.0,
+            ),
+            child: Container(
+              width: double.infinity,
+              height: 56,
+              alignment: Alignment.center,
+              child: Text(
+                emptyMessage ?? 'No accounts found.',
                 style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: MacOsTheme.textTertiary,
-                  letterSpacing: 0.8,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w400,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+            ),
+          )
+        else
+          ...sectionAccounts.map(
+            (acc) => _buildIdentityCard(acc, selectedUser, accountProvider),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildIdentityCard(
+    UserAccount acc,
+    UserAccount selectedUser,
+    AccountProvider accountProvider,
+  ) {
+    final bool isCurrent = acc.id == selectedUser.id;
+    final bool isBusiness = acc.isBusiness;
+    final Color avatarBg = isBusiness ? const Color(0xFF3B82F6) : const Color(0xFF6B46C1);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: isCurrent ? const Color(0xFFF6F8FE) : Colors.white,
+        borderRadius: BorderRadius.circular(MacOsTheme.radiusCard),
+        border: Border.all(
+          color: isCurrent ? const Color(0xFFD6E2FB) : MacOsTheme.border,
+          width: 1.2,
+        ),
+        boxShadow: MacOsTheme.cardShadow,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(MacOsTheme.radiusCard),
+        child: IntrinsicHeight(
+          child: Row(
+            children: [
+              // Left vertical purple accent bar if current
+              if (isCurrent)
+                Container(
+                  width: 4,
+                  color: const Color(0xFF4F46E5),
+                ),
+              Expanded(
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: GestureDetector(
+                    onTap: () {
+                      if (!isCurrent) {
+                        final auth = context.read<AuthNotifier>();
+                        accountProvider.switchAccount(acc.id, authNotifier: auth);
+                        _showFeedback('Switched to ${acc.displayName}');
+                      }
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                      child: Row(
+                        children: [
+                          ProfileAvatar(
+                            letter: acc.avatarLetter.isNotEmpty
+                                ? acc.avatarLetter
+                                : (acc.name.isNotEmpty
+                                    ? acc.name[0].toUpperCase()
+                                    : (acc.email.isNotEmpty
+                                        ? acc.email[0].toUpperCase()
+                                        : 'U')),
+                            imageUrl: acc.effectiveAvatarUrl ?? acc.avatarUrl,
+                            imagePath: acc.profileImagePath,
+                            size: 44,
+                            backgroundColor: avatarBg,
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        acc.displayName.isNotEmpty ? acc.displayName : acc.name,
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: MacOsTheme.textPrimary,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    if (isCurrent) ...[
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFEEF2FF),
+                                          borderRadius: BorderRadius.circular(12),
+                                        ),
+                                        child: const Text(
+                                          'CURRENT',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF4F46E5),
+                                            letterSpacing: 0.6,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  acc.email,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: MacOsTheme.textTertiary,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: isCurrent ? const Color(0xFFEEF2FF) : MacOsTheme.pillBackground,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 13,
+                              color: isCurrent ? const Color(0xFF4F46E5) : MacOsTheme.textTertiary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-
-          // Identity Cards or Empty State Dashed Container
-          if (filteredAccounts.isEmpty)
-            CustomPaint(
-              painter: const DashedBorderPainter(
-                color: Color(0xFFCBD5E1),
-                radius: 12.0,
-                dashWidth: 5.0,
-                dashSpace: 4.0,
-              ),
-              child: Container(
-                width: double.infinity,
-                height: 56,
-                alignment: Alignment.center,
-                child: Text(
-                  emptyMessage,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w400,
-                    color: Color(0xFF64748B),
-                  ),
-                ),
-              ),
-            )
-          else
-            ...filteredAccounts.map((acc) {
-              final bool isCurrent = acc.id == selectedUser.id;
-
-              return Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                decoration: BoxDecoration(
-                  color: isCurrent ? const Color(0xFFF6F8FE) : Colors.white,
-                  borderRadius: BorderRadius.circular(MacOsTheme.radiusCard),
-                  border: Border.all(
-                    color: isCurrent ? const Color(0xFFD6E2FB) : MacOsTheme.border,
-                    width: 1.2,
-                  ),
-                  boxShadow: MacOsTheme.cardShadow,
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(MacOsTheme.radiusCard),
-                  child: IntrinsicHeight(
-                    child: Row(
-                      children: [
-                        // Left vertical purple accent bar if current
-                        if (isCurrent)
-                          Container(
-                            width: 4,
-                            color: const Color(0xFF4F46E5),
-                          ),
-                        Expanded(
-                          child: MouseRegion(
-                            cursor: SystemMouseCursors.click,
-                            child: GestureDetector(
-                              onTap: () {
-                                if (!isCurrent) {
-                                  final auth = context.read<AuthNotifier>();
-                                  accountProvider.switchAccount(acc.id, authNotifier: auth);
-                                  _showFeedback('Switched to ${acc.displayName}');
-                                }
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                                child: Row(
-                                  children: [
-                                    // Circular Profile Avatar with fallback to uppercase letter
-                                    ProfileAvatar(
-                                      letter: acc.avatarLetter.isNotEmpty
-                                          ? acc.avatarLetter
-                                          : (acc.name.isNotEmpty
-                                              ? acc.name[0].toUpperCase()
-                                              : (acc.email.isNotEmpty
-                                                  ? acc.email[0].toUpperCase()
-                                                  : 'U')),
-                                      imageUrl: acc.effectiveAvatarUrl ?? acc.avatarUrl,
-                                      imagePath: acc.profileImagePath,
-                                      size: 44,
-                                      backgroundColor: const Color(0xFF6B46C1),
-                                    ),
-                                    const SizedBox(width: 16),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Text(
-                                                acc.displayName.isNotEmpty ? acc.displayName : acc.name,
-                                                style: const TextStyle(
-                                                  fontSize: 15,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: MacOsTheme.textPrimary,
-                                                ),
-                                              ),
-                                              if (isCurrent) ...[
-                                                const SizedBox(width: 8),
-                                                Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                                  decoration: BoxDecoration(
-                                                    color: const Color(0xFFEEF2FF),
-                                                    borderRadius: BorderRadius.circular(12),
-                                                  ),
-                                                  child: const Text(
-                                                    'CURRENT',
-                                                    style: TextStyle(
-                                                      fontSize: 10,
-                                                      fontWeight: FontWeight.w800,
-                                                      color: Color(0xFF4F46E5),
-                                                      letterSpacing: 0.6,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ],
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            acc.email,
-                                            style: const TextStyle(
-                                              fontSize: 13,
-                                              color: MacOsTheme.textTertiary,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    // Right Chevron in subtle container
-                                    Container(
-                                      width: 32,
-                                      height: 32,
-                                      decoration: BoxDecoration(
-                                        color: isCurrent ? const Color(0xFFEEF2FF) : MacOsTheme.pillBackground,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Icon(
-                                        Icons.chevron_right_rounded,
-                                        size: 18,
-                                        color: isCurrent ? const Color(0xFF4F46E5) : MacOsTheme.textTertiary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }),
-        ],
+        ),
       ),
     );
   }
