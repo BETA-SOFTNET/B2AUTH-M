@@ -2298,94 +2298,100 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       quota: quota,
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // ─── 1. TOP ECOSYSTEM STORAGE HERO CARD ───
-        _buildTotalEcosystemStorageCard(
-          usedGbStr: ecosystemUsedGbStr,
-          totalGbStr: totalCapacityGbStr,
-          availableGbStr: availableGbStr,
-          usedPercentageIntStr: usedPercentageIntStr,
-          isMobile: isMobile,
-        ),
-        SizedBox(height: isMobile ? 22 : 32),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final bool isNarrow = isMobile || constraints.maxWidth < 780;
 
-        // ─── 2. APPLICATION STORAGE SECTION ───
-        Column(
+        return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Application Storage',
-              style: GoogleFonts.inter(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: const Color(0xFF0F172A),
-                letterSpacing: -0.3,
-              ),
+            // ─── 1. TOP ECOSYSTEM STORAGE HERO CARD ───
+            _buildTotalEcosystemStorageCard(
+              usedGbStr: ecosystemUsedGbStr,
+              totalGbStr: totalCapacityGbStr,
+              availableGbStr: availableGbStr,
+              usedPercentageIntStr: usedPercentageIntStr,
+              isMobile: isNarrow,
             ),
-            const SizedBox(height: 3),
-            Text(
-              'Track allocated storage limits across applications',
-              style: GoogleFonts.inter(
-                fontSize: 13,
-                color: const Color(0xFF64748B),
-              ),
+            SizedBox(height: isNarrow ? 22 : 32),
+
+            // ─── 2. APPLICATION STORAGE SECTION ───
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Application Storage',
+                  style: GoogleFonts.inter(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF0F172A),
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Track allocated storage limits across applications',
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    color: const Color(0xFF64748B),
+                  ),
+                ),
+              ],
             ),
+            const SizedBox(height: 18),
+
+            // 3 App Cards (Column on narrow, Row on wide desktop)
+            if (isNarrow)
+              Column(
+                children: [
+                  appCardBnx,
+                  const SizedBox(height: 14),
+                  appCardCliks,
+                  const SizedBox(height: 14),
+                  appCardCliksBiz,
+                ],
+              )
+            else
+              Row(
+                children: [
+                  Expanded(child: appCardBnx),
+                  const SizedBox(width: 18),
+                  Expanded(child: appCardCliks),
+                  const SizedBox(width: 18),
+                  Expanded(child: appCardCliksBiz),
+                ],
+              ),
+            SizedBox(height: isNarrow ? 20 : 28),
+
+            // ─── 3. LOWER TRIO: STORAGE DISTRIBUTION, STORAGE BY CATEGORY, STORAGE HEALTH ───
+            if (isNarrow)
+              Column(
+                children: [
+                  trioCard1,
+                  const SizedBox(height: 16),
+                  trioCard2,
+                  const SizedBox(height: 16),
+                  trioCard3,
+                ],
+              )
+            else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: trioCard1),
+                  const SizedBox(width: 18),
+                  Expanded(child: trioCard2),
+                  const SizedBox(width: 18),
+                  Expanded(child: trioCard3),
+                ],
+              ),
+            SizedBox(height: isNarrow ? 20 : 28),
+
+            // ─── 4. RECENT ACTIVITY (FULL WIDTH CARD) ───
+            _buildRecentActivityCard(),
           ],
-        ),
-        const SizedBox(height: 18),
-
-        // 3 App Cards (Column on mobile, Row on desktop)
-        if (isMobile)
-          Column(
-            children: [
-              appCardBnx,
-              const SizedBox(height: 14),
-              appCardCliks,
-              const SizedBox(height: 14),
-              appCardCliksBiz,
-            ],
-          )
-        else
-          Row(
-            children: [
-              Expanded(child: appCardBnx),
-              const SizedBox(width: 18),
-              Expanded(child: appCardCliks),
-              const SizedBox(width: 18),
-              Expanded(child: appCardCliksBiz),
-            ],
-          ),
-        SizedBox(height: isMobile ? 20 : 28),
-
-        // ─── 3. LOWER TRIO: STORAGE DISTRIBUTION, STORAGE BY CATEGORY, STORAGE HEALTH ───
-        if (isMobile)
-          Column(
-            children: [
-              trioCard1,
-              const SizedBox(height: 16),
-              trioCard2,
-              const SizedBox(height: 16),
-              trioCard3,
-            ],
-          )
-        else
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: trioCard1),
-              const SizedBox(width: 18),
-              Expanded(child: trioCard2),
-              const SizedBox(width: 18),
-              Expanded(child: trioCard3),
-            ],
-          ),
-        SizedBox(height: isMobile ? 20 : 28),
-
-        // ─── 4. RECENT ACTIVITY (FULL WIDTH CARD) ───
-        _buildRecentActivityCard(),
-      ],
+        );
+      },
     );
   }
 
@@ -2399,8 +2405,11 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
     required String usedPercentageIntStr,
     bool isMobile = false,
   }) {
-    if (isMobile) {
-      return Container(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final bool shouldStack = isMobile || constraints.maxWidth < 680;
+        if (shouldStack) {
+          return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
@@ -2757,6 +2766,8 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         ],
       ),
     );
+      },
+    );
   }
 
   Widget _buildMobileHeroStat({
@@ -3078,49 +3089,55 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       ],
     );
 
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Storage Distribution',
-            style: GoogleFonts.inter(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: const Color(0xFF0F172A),
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            'Used storage breakdown by application',
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              color: const Color(0xFF64748B),
-            ),
-          ),
-          const SizedBox(height: 22),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final bool shouldStack = isMobile || constraints.maxWidth < 290;
 
-          if (isMobile) ...[
-            Center(child: donutGauge),
-            const SizedBox(height: 18),
-            legendColumn,
-          ] else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                donutGauge,
-                const SizedBox(width: 18),
-                Expanded(child: legendColumn),
-              ],
-            ),
-        ],
-      ),
+        return Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Storage Distribution',
+                style: GoogleFonts.inter(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                'Used storage breakdown by application',
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  color: const Color(0xFF64748B),
+                ),
+              ),
+              const SizedBox(height: 22),
+
+              if (shouldStack) ...[
+                Center(child: donutGauge),
+                const SizedBox(height: 18),
+                legendColumn,
+              ] else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    donutGauge,
+                    const SizedBox(width: 18),
+                    Expanded(child: legendColumn),
+                  ],
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -3150,15 +3167,17 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          value,
-          style: GoogleFonts.inter(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: const Color(0xFF0F172A),
+        Flexible(
+          child: Text(
+            value,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF0F172A),
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
         ),
       ],
     );
@@ -6750,172 +6769,178 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
   // VIEW: SETTINGS (Screenshots 3, 4, 5)
   // ═══════════════════════════════════════════════════════════════
   Widget _buildSettingsView({bool isMobile = false}) {
-    if (isMobile) {
-      return SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Settings Category Horizontal Chips
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              child: Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final bool useCompact = isMobile || constraints.maxWidth < 680;
+        if (useCompact) {
+          return SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Settings Category Horizontal Chips
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Row(
+                    children: [
+                      _buildMobileSettingsChip(
+                        'general',
+                        LucideIcons.settings,
+                        'General',
+                      ),
+                      const SizedBox(width: 8),
+                      _buildMobileSettingsChip(
+                        'privacy',
+                        LucideIcons.shield,
+                        'Privacy & Control',
+                      ),
+                      const SizedBox(width: 8),
+                      _buildMobileSettingsChip(
+                        'apps',
+                        LucideIcons.layoutGrid,
+                        'Manage Apps',
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  padding: const EdgeInsets.all(16),
+                  child: _getSettingsSubSectionContent(isMobile: true),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Breadcrumbs
+              Row(
                 children: [
-                  _buildMobileSettingsChip(
-                    'general',
-                    LucideIcons.settings,
-                    'General',
+                  InkWell(
+                    onTap: () =>
+                        setState(() => _activeTab = _StorageTab.storageUsage),
+                    child: Text(
+                      'Storage Management',
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: const Color(0xFF64748B),
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                  _buildMobileSettingsChip(
-                    'privacy',
-                    LucideIcons.shield,
-                    'Privacy & Control',
+                  Text(
+                    '  ›  ',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: const Color(0xFF94A3B8),
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                  _buildMobileSettingsChip(
-                    'apps',
-                    LucideIcons.layoutGrid,
-                    'Manage Apps',
+                  Text(
+                    'Settings',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF0F172A),
+                    ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              padding: const EdgeInsets.all(16),
-              child: _getSettingsSubSectionContent(isMobile: true),
-            ),
-          ],
-        ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 28),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Breadcrumbs
-          Row(
-            children: [
-              InkWell(
-                onTap: () =>
-                    setState(() => _activeTab = _StorageTab.storageUsage),
-                child: Text(
-                  'Storage Management',
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    color: const Color(0xFF64748B),
+              const SizedBox(height: 20),
+
+              // Unified Card Layout (Fixed Inner Sidebar + Dynamically Scrollable Right Panel)
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
-                ),
-              ),
-              Text(
-                '  ›  ',
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  color: const Color(0xFF94A3B8),
-                ),
-              ),
-              Text(
-                'Settings',
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF0F172A),
+                  clipBehavior: Clip.antiAlias,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Fixed Left Sub-Navigation for Settings
+                      Container(
+                        width: 250,
+                        decoration: const BoxDecoration(
+                          border: Border(
+                            right: BorderSide(color: Color(0xFFE2E8F0), width: 1.0),
+                          ),
+                        ),
+                        child: SingleChildScrollView(
+                          physics: const ClampingScrollPhysics(),
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'SETTINGS',
+                                style: GoogleFonts.inter(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF94A3B8),
+                                  letterSpacing: 0.6,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              _buildSettingsNavTile(
+                                id: 'general',
+                                icon: LucideIcons.settings,
+                                title: 'General',
+                                subtitle: 'Manage your workspace preferences',
+                              ),
+                              const SizedBox(height: 8),
+                              _buildSettingsNavTile(
+                                id: 'privacy',
+                                icon: LucideIcons.shield,
+                                title: 'Privacy & Data Control',
+                                subtitle:
+                                    'Manage privacy and access to your stored data',
+                              ),
+                              const SizedBox(height: 8),
+                              _buildSettingsNavTile(
+                                id: 'apps',
+                                icon: LucideIcons.layoutGrid,
+                                title: 'Manage Apps',
+                                subtitle:
+                                    'Manage storage boundaries and partition sizing limits',
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      // Dynamically Scrollable Right Content Area
+                      Expanded(
+                        child: Scrollbar(
+                          controller: _settingsScrollController,
+                          child: SingleChildScrollView(
+                            controller: _settingsScrollController,
+                            physics: const BouncingScrollPhysics(),
+                            padding: const EdgeInsets.all(28),
+                            child: _getSettingsSubSectionContent(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 20),
-
-          // Unified Card Layout (Fixed Inner Sidebar + Dynamically Scrollable Right Panel)
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Fixed Left Sub-Navigation for Settings
-                  Container(
-                    width: 250,
-                    decoration: const BoxDecoration(
-                      border: Border(
-                        right: BorderSide(color: Color(0xFFE2E8F0), width: 1.0),
-                      ),
-                    ),
-                    child: SingleChildScrollView(
-                      physics: const ClampingScrollPhysics(),
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'SETTINGS',
-                            style: GoogleFonts.inter(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: const Color(0xFF94A3B8),
-                              letterSpacing: 0.6,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          _buildSettingsNavTile(
-                            id: 'general',
-                            icon: LucideIcons.settings,
-                            title: 'General',
-                            subtitle: 'Manage your workspace preferences',
-                          ),
-                          const SizedBox(height: 8),
-                          _buildSettingsNavTile(
-                            id: 'privacy',
-                            icon: LucideIcons.shield,
-                            title: 'Privacy & Data Control',
-                            subtitle:
-                                'Manage privacy and access to your stored data',
-                          ),
-                          const SizedBox(height: 8),
-                          _buildSettingsNavTile(
-                            id: 'apps',
-                            icon: LucideIcons.layoutGrid,
-                            title: 'Manage Apps',
-                            subtitle:
-                                'Manage storage boundaries and partition sizing limits',
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  // Dynamically Scrollable Right Content Area
-                  Expanded(
-                    child: Scrollbar(
-                      controller: _settingsScrollController,
-                      child: SingleChildScrollView(
-                        controller: _settingsScrollController,
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.all(28),
-                        child: _getSettingsSubSectionContent(),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -7100,14 +7125,18 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Language',
-                  style: GoogleFonts.inter(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
+                Expanded(
+                  child: Text(
+                    'Language',
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF0F172A),
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                const SizedBox(width: 8),
                 PopupMenuButton<String>(
                   initialValue: _selectedLanguage,
                   onSelected: (val) => setState(() => _selectedLanguage = val),
@@ -7171,22 +7200,27 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Storage Unit',
-                  style: GoogleFonts.inter(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
+                Expanded(
+                  child: Text(
+                    'Storage Unit',
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF0F172A),
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                const SizedBox(width: 8),
                 Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     _buildRadioChoice(
                       label: 'GB',
                       isSelected: _selectedStorageUnit == 'GB',
                       onTap: () => setState(() => _selectedStorageUnit = 'GB'),
                     ),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 12),
                     _buildRadioChoice(
                       label: 'TB',
                       isSelected: _selectedStorageUnit == 'TB',
@@ -7200,14 +7234,18 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Decimal Precision',
-                  style: GoogleFonts.inter(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
+                Expanded(
+                  child: Text(
+                    'Decimal Precision',
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF0F172A),
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                const SizedBox(width: 8),
                 PopupMenuButton<String>(
                   initialValue: _selectedDecimalPrecision,
                   onSelected: (val) =>
@@ -7264,14 +7302,18 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Show Usage Percentage',
-                  style: GoogleFonts.inter(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
+                Expanded(
+                  child: Text(
+                    'Show Usage Percentage',
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF0F172A),
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                const SizedBox(width: 8),
                 _buildToggleIndicator(
                   isOn: _showUsagePercentage,
                   onTap: () => setState(
@@ -7284,14 +7326,18 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Show Available Storage',
-                  style: GoogleFonts.inter(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
+                Expanded(
+                  child: Text(
+                    'Show Available Storage',
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF0F172A),
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                const SizedBox(width: 8),
                 _buildToggleIndicator(
                   isOn: _showAvailableStorage,
                   onTap: () => setState(
@@ -7312,14 +7358,18 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Default View',
-                  style: GoogleFonts.inter(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
+                Expanded(
+                  child: Text(
+                    'Default View',
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF0F172A),
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                const SizedBox(width: 8),
                 PopupMenuButton<String>(
                   initialValue: _selectedDefaultView,
                   onSelected: (val) =>

@@ -400,12 +400,14 @@ class MacOsToolbar extends StatelessWidget {
         final double width = constraints.maxWidth;
         final bool isCompact = width < 960;
         final bool isNarrow = width < 820;
-        final bool isVeryNarrow = width < 640;
-        final double tabHPadding = width < 640
-            ? 8
-            : (width < 760
-                ? 10
-                : (width < 960 ? 14 : 20));
+        final bool isVeryNarrow = width < 580;
+        final double tabHPadding = width < 480
+            ? 6
+            : (width < 640
+                ? 9
+                : (width < 760
+                    ? 11
+                    : (width < 960 ? 14 : 20)));
 
         return Container(
           height: 64,
@@ -453,13 +455,13 @@ class MacOsToolbar extends StatelessWidget {
                 ],
               ),
 
-              if (width >= 640) const Spacer() else const SizedBox(width: 8),
+              const Spacer(),
 
-              // 2. Center Pill-shaped Segmented Tab Bar
+              // 2. Center Pill-shaped Segmented Tab Bar (Always fully visible: Dashboard, Security, Settings)
               Flexible(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
+                flex: 10,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
                   child: Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
@@ -480,7 +482,7 @@ class MacOsToolbar extends StatelessWidget {
                 ),
               ),
 
-              if (width >= 640) const Spacer() else const SizedBox(width: 8),
+              const Spacer(),
 
               // 3. User Avatar and Profile Pill Trigger matching Screenshot 1
               MouseRegion(
@@ -489,7 +491,7 @@ class MacOsToolbar extends StatelessWidget {
                   onTap: () => _showProfilePopup(context, user, userName, avatarLetter),
                   child: Container(
                     constraints: BoxConstraints(
-                      maxWidth: width < 450
+                      maxWidth: width < 480
                           ? 38
                           : (width < 640
                               ? 76

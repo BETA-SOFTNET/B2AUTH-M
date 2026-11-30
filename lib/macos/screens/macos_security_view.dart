@@ -1139,7 +1139,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final double maxWidth = constraints.maxWidth;
-        final bool isMultiColumn = maxWidth >= 820;
+        final bool isMultiColumn = maxWidth >= 860;
         final double hPadding = maxWidth < 650 ? 16.0 : (maxWidth < 950 ? 28.0 : 48.0);
         final double vPadding = maxWidth < 650 ? 20.0 : 36.0;
 
@@ -1481,16 +1481,22 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
               ),
             ),
             const SizedBox(width: 8),
-            ElevatedButton.icon(
-              onPressed: _showAddAuthenticatorModal,
-              icon: const Icon(Icons.add, size: 14, color: Colors.white),
-              label: const Text('Add account', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: MacOsTheme.brandBlue,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            Flexible(
+              child: ElevatedButton.icon(
+                onPressed: _showAddAuthenticatorModal,
+                icon: const Icon(Icons.add, size: 14, color: Colors.white),
+                label: const Text(
+                  'Add account',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: MacOsTheme.brandBlue,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                ),
               ),
             ),
           ],

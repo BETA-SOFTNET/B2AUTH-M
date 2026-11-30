@@ -489,43 +489,7 @@ class _MacOsLoginViewState extends State<MacOsLoginView> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // 1. Back Button (hidden on root screen, only shown if navigated from another screen)
-                      if (canPop) ...[
-                        MouseRegion(
-                          cursor: SystemMouseCursors.click,
-                          child: GestureDetector(
-                            onTap: () {
-                              if (Navigator.canPop(context)) {
-                                Navigator.pop(context);
-                              }
-                            },
-                            child: const Padding(
-                              padding: EdgeInsets.only(bottom: 12),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.arrow_back_ios_new_rounded,
-                                    size: 13,
-                                    color: Color(0xFF64748B),
-                                  ),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    'Back',
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w500,
-                                      color: Color(0xFF64748B),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-
-                      // 2. Centered Logo and Heading
+                      // 1. Centered Logo and Heading
                       Center(
                         child: Column(
                           children: [
