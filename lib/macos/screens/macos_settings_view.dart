@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/providers/account_provider.dart';
 import '../../core/models/user_account.dart';
@@ -204,7 +205,16 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
   }
 
   Widget _buildRecoveryCard(UserAccount user) {
-    return Container(
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.enter): () {
+          if (_isEditingRecovery) _saveRecoveryDetails(user);
+        },
+        const SingleActivator(LogicalKeyboardKey.numpadEnter): () {
+          if (_isEditingRecovery) _saveRecoveryDetails(user);
+        },
+      },
+      child: Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(MacOsTheme.radiusCard),
@@ -301,6 +311,9 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
                   child: _isEditingRecovery
                       ? TextField(
                           controller: _recoveryEmailController,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _saveRecoveryDetails(user),
+                          onEditingComplete: () => _saveRecoveryDetails(user),
                           style: const TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w500,
@@ -368,6 +381,9 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
                   child: _isEditingRecovery
                       ? TextField(
                           controller: _recoveryPhoneController,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _saveRecoveryDetails(user),
+                          onEditingComplete: () => _saveRecoveryDetails(user),
                           style: const TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w500,
@@ -462,8 +478,9 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
           ),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 
   Widget _buildPreferencesCard() {
     return Container(

@@ -244,7 +244,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
   Widget _buildMobileStorageTabBar() {
     final tabs = [
       (_StorageTab.home, LucideIcons.home, 'Home'),
-      (_StorageTab.bnxMail, LucideIcons.mail, 'Bnx mail'),
+      (_StorageTab.bnxMail, LucideIcons.mail, 'BNX Mail'),
       (_StorageTab.cliks, LucideIcons.messageSquare, 'Cliks'),
       (_StorageTab.cliksBusiness, LucideIcons.briefcase, 'Cliks Business'),
       (_StorageTab.storageUsage, LucideIcons.pieChart, 'Usage'),
@@ -375,51 +375,47 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             const SizedBox(width: 4),
           ],
           // Beta Logo & Brand Name (Back Navigation)
-          Flexible(
-            child: Tooltip(
-              message: widget.backButtonTooltip,
-              child: InkWell(
-                onTap: () {
-                  if (widget.onBack != null) {
-                    widget.onBack!();
-                  } else if (Navigator.of(context).canPop()) {
-                    Navigator.of(context).pop();
-                  } else {
-                    Navigator.of(context).maybePop();
-                  }
-                },
-                borderRadius: BorderRadius.circular(8),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 4,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildBetaHeaderLogo(size: isMobile ? 26 : 32),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          'Storage',
-                          style: GoogleFonts.inter(
-                            fontSize: isMobile ? 17 : 20,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF0F172A),
-                            letterSpacing: -0.4,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+          Tooltip(
+            message: widget.backButtonTooltip,
+            child: InkWell(
+              onTap: () {
+                if (widget.onBack != null) {
+                  widget.onBack!();
+                } else if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                } else {
+                  Navigator.of(context).maybePop();
+                }
+              },
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 4,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildBetaHeaderLogo(size: isMobile ? 26 : 32),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Beta',
+                      style: GoogleFonts.inter(
+                        fontSize: isMobile ? 17 : 20,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF0F172A),
+                        letterSpacing: -0.4,
                       ),
-                    ],
-                  ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
 
-          const SizedBox(width: 8),
+          const Spacer(),
 
           // Account Button (Blue Pill Button matching screenshot)
           InkWell(
@@ -893,11 +889,11 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           _buildSidebarItem(
             tab: _StorageTab.bnxMail,
             iconBuilder: (isSelected) => _buildAppIcon(
-              'Bnx mail',
+              'BNX Mail',
               size: 18,
               tintColor: isSelected ? Colors.white : null,
             ),
-            title: 'Bnx mail',
+            title: 'BNX Mail',
           ),
           _buildSidebarItem(
             tab: _StorageTab.cliks,
@@ -1151,6 +1147,32 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       ),
     );
 
+    final uploadButton = ElevatedButton.icon(
+      onPressed: () {},
+      icon: const Icon(
+        Icons.file_upload_outlined,
+        size: 15,
+        color: Colors.white,
+      ),
+      label: Text(
+        'Upload & Manage Files',
+        style: GoogleFonts.inter(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: Colors.white,
+        ),
+      ),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: const Color(0xFF2563EB),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+      ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1158,7 +1180,14 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         if (isMobile) ...[
           headerTitleWidget,
           const SizedBox(height: 12),
-          lastUpdatedWidget,
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              uploadButton,
+              lastUpdatedWidget,
+            ],
+          ),
         ] else ...[
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1166,7 +1195,14 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             children: [
               Expanded(child: headerTitleWidget),
               const SizedBox(width: 12),
-              lastUpdatedWidget,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  uploadButton,
+                  const SizedBox(width: 10),
+                  lastUpdatedWidget,
+                ],
+              ),
             ],
           ),
         ],
@@ -2248,7 +2284,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         : (8.84 * 1048576 / limitBytes);
 
     final appCardBnx = _buildApplicationCard(
-      appName: 'Bnx mail',
+      appName: 'BNX Mail',
       subTitle: 'Mail & Communication',
       quotaTag: '5 GB',
       usedText: '$bnxUsedStr Used',
@@ -3593,6 +3629,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
   // ═══════════════════════════════════════════════════════════════
   Widget _buildAppIcon(String appName, {double size = 18, Color? tintColor}) {
     switch (appName) {
+      case 'BNX Mail':
       case 'Bnx mail':
         return Image.asset(
           'assets/bnx_mail_logo.png',
@@ -3739,7 +3776,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               ),
             ),
             Text(
-              'Bnx mail',
+              'BNX Mail',
               style: GoogleFonts.inter(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -3755,7 +3792,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Bnx mail Storage',
+                'BNX Mail Storage',
                 style: GoogleFonts.inter(
                   fontSize: isMobile ? 22 : 24,
                   fontWeight: FontWeight.w800,
@@ -3770,13 +3807,39 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         ),
         const SizedBox(height: 3),
         Text(
-          'Track how your ${quota?.limitFormatted ?? '...'} storage is used in Bnx mail.',
+          'Track how your ${quota?.limitFormatted ?? '...'} storage is used in BNX Mail.',
           style: GoogleFonts.inter(
             fontSize: 13,
             color: const Color(0xFF64748B),
           ),
         ),
       ],
+    );
+
+    final uploadButton = ElevatedButton.icon(
+      onPressed: () {},
+      icon: const Icon(
+        Icons.file_upload_outlined,
+        size: 15,
+        color: Colors.white,
+      ),
+      label: Text(
+        'Upload & Manage Files',
+        style: GoogleFonts.inter(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: Colors.white,
+        ),
+      ),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: const Color(0xFF2563EB),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+      ),
     );
 
     final lastUpdatedWidget = InkWell(
@@ -3821,7 +3884,14 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         if (isMobile) ...[
           headerTitleWidget,
           const SizedBox(height: 12),
-          lastUpdatedWidget,
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              uploadButton,
+              lastUpdatedWidget,
+            ],
+          ),
         ] else ...[
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -3829,7 +3899,14 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             children: [
               Expanded(child: headerTitleWidget),
               const SizedBox(width: 12),
-              lastUpdatedWidget,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  uploadButton,
+                  const SizedBox(width: 10),
+                  lastUpdatedWidget,
+                ],
+              ),
             ],
           ),
         ],
@@ -4472,34 +4549,50 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           ],
         ),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            _buildCliksLogo(size: isMobile ? 22 : 26),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Cliks Storage',
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
-                  fontSize: isMobile ? 20 : 24,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
-                  letterSpacing: -0.4,
-                ),
-              ),
-            ),
-          ],
+        Text(
+          'Cliks Storage',
+          style: GoogleFonts.inter(
+            fontSize: isMobile ? 20 : 24,
+            fontWeight: FontWeight.w800,
+            color: const Color(0xFF0F172A),
+            letterSpacing: -0.4,
+          ),
         ),
         const SizedBox(height: 3),
         Text(
-          // No Cliks quota API yet — demo placeholder
-          'Cliks Storage (Demo data — API not yet available).',
+          'Track how your 1 GB storage is used in Cliks.',
           style: GoogleFonts.inter(
             fontSize: isMobile ? 12 : 13,
             color: const Color(0xFF64748B),
           ),
         ),
       ],
+    );
+
+    final uploadButton = ElevatedButton.icon(
+      onPressed: () {},
+      icon: const Icon(
+        Icons.file_upload_outlined,
+        size: 15,
+        color: Colors.white,
+      ),
+      label: Text(
+        'Upload & Manage Files',
+        style: GoogleFonts.inter(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: Colors.white,
+        ),
+      ),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: const Color(0xFF2563EB),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+      ),
     );
 
     final lastUpdatedWidget = InkWell(
@@ -4537,6 +4630,15 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       ),
     );
 
+    final actionButtons = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        uploadButton,
+        const SizedBox(width: 10),
+        lastUpdatedWidget,
+      ],
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -4544,7 +4646,14 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         if (isMobile) ...[
           headerTitleWidget,
           const SizedBox(height: 12),
-          Align(alignment: Alignment.centerLeft, child: lastUpdatedWidget),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              uploadButton,
+              lastUpdatedWidget,
+            ],
+          ),
         ] else
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -4552,7 +4661,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             children: [
               Expanded(child: headerTitleWidget),
               const SizedBox(width: 12),
-              lastUpdatedWidget,
+              actionButtons,
             ],
           ),
 
@@ -4578,53 +4687,28 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             builder: (context, constraints) {
               final statsRow = Row(
                 children: [
-                  // Circular Donut Progress Meter (56% USED)
+                  // Circular Donut Progress Meter (Empty ring track, 0% USED)
                   SizedBox(
                     width: 90,
                     height: 90,
                     child: CustomPaint(
                       painter: _DonutRingPainter(
-                        progress: 0.56,
-                        color: const Color(0xFF0D9488),
-                        trackColor: const Color(0xFFCCFBF1),
+                        progress: 0.0,
+                        color: const Color(0xFF2563EB),
+                        trackColor: const Color(0xFFF1F5F9),
                       ),
-                      child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              '56%',
-                              style: GoogleFonts.inter(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w900,
-                                color: const Color(0xFF0F172A),
-                                height: 1.0,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'USED',
-                              style: GoogleFonts.inter(
-                                fontSize: 8.5,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF64748B),
-                                letterSpacing: 0.4,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      child: const SizedBox.shrink(),
                     ),
                   ),
                   const SizedBox(width: 28),
 
-                  // No Cliks quota API — demo placeholder (Stat 1: USED)
+                  // Stat 1: 0 Bytes USED (0% Used)
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '570.00 MB',
+                          '0 Bytes',
                           style: GoogleFonts.inter(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
@@ -4644,7 +4728,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '56% Used',
+                          '0% Used',
                           style: GoogleFonts.inter(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
@@ -4655,17 +4739,17 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     ),
                   ),
 
-                  // Stat 2: 454.00 MB AVAILABLE
+                  // Stat 2: 1 GB AVAILABLE
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '454.00 MB',
+                          '1 GB',
                           style: GoogleFonts.inter(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
-                            color: const Color(0xFF10B981),
+                            color: const Color(0xFF0F172A),
                             letterSpacing: -0.4,
                           ),
                         ),
@@ -4683,13 +4767,13 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     ),
                   ),
 
-                  // No Cliks quota API — demo placeholder (Stat 3: TOTAL CAPACITY)
+                  // Stat 3: 1 GB TOTAL CAPACITY
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '1.00 GB',
+                          '1 GB',
                           style: GoogleFonts.inter(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
@@ -4711,7 +4795,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     ),
                   ),
 
-                  // Stat 4: Healthy
+                  // Stat 4: • Healthy PLENTY OF SPACE AVAILABLE
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

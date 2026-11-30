@@ -96,10 +96,10 @@ void main() {
 
       // Header verification
       expect(find.byType(MacOsStoragePage), findsOneWidget);
-      expect(find.text('Storage'), findsWidgets);
+      expect(find.text('Beta'), findsWidgets);
 
       // Verify tabs exist
-      expect(find.text('Bnx mail'), findsWidgets);
+      expect(find.text('BNX Mail'), findsWidgets);
       expect(find.text('Cliks'), findsWidgets);
       expect(find.text('Cliks Business'), findsWidgets);
       expect(find.text('Recycle Bin'), findsWidgets);

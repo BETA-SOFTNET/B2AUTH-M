@@ -237,6 +237,41 @@ void main() {
       expect(errorDetails, isNull);
     });
 
+    testWidgets('MacOsHomeShell removes left sidebar for Security and Settings tabs and renders full width', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(createTestWidget(const MacOsHomeShell()));
+      await tester.pump();
+
+      // Tab 0 (Dashboard): Sidebar is present
+      expect(find.byType(MacOsSidebar), findsOneWidget);
+
+      // Tap Security tab (Tab 1)
+      await tester.tap(find.text('Security'));
+      await tester.pump();
+
+      // Sidebar is removed in Security tab
+      expect(find.byType(MacOsSidebar), findsNothing);
+      expect(find.byType(MacOsSecurityView), findsOneWidget);
+
+      // Tap Settings tab (Tab 2)
+      await tester.tap(find.text('Settings'));
+      await tester.pump();
+
+      // Sidebar is removed in Settings tab
+      expect(find.byType(MacOsSidebar), findsNothing);
+      expect(find.byType(MacOsSettingsView), findsOneWidget);
+
+      // Tap Dashboard tab (Tab 0) again
+      await tester.tap(find.text('Dashboard'));
+      await tester.pump();
+
+      // Sidebar is restored in Dashboard tab
+      expect(find.byType(MacOsSidebar), findsOneWidget);
+    });
+
     testWidgets('Full MacOsHomeShell adjusts smoothly at extreme narrow 360x600 resolution', (tester) async {
       tester.view.physicalSize = const Size(360, 600);
       tester.view.devicePixelRatio = 1.0;

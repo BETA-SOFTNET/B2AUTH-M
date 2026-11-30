@@ -116,19 +116,20 @@ class _MacOsHomeShellState extends State<MacOsHomeShell> {
 
                 return Row(
                   children: [
-                    // Left Sidebar: Accounts & Actions
-                    MacOsSidebar(
-                      isCompact: isCompactSidebar,
-                      selectedFilterIndex: _selectedFilterIndex,
-                      onFilterSelected: (index) {
-                        setState(() {
-                          _selectedFilterIndex = index;
-                          _selectedTabIndex = 0; // Return to Dashboard to view filtered accounts
-                        });
-                      },
-                      onAddAccount: _handleAddAccount,
-                      onSignOut: _handleSignOut,
-                    ),
+                    // Left Sidebar: Accounts & Actions (Only on Dashboard tab)
+                    if (_selectedTabIndex == 0)
+                      MacOsSidebar(
+                        isCompact: isCompactSidebar,
+                        selectedFilterIndex: _selectedFilterIndex,
+                        onFilterSelected: (index) {
+                          setState(() {
+                            _selectedFilterIndex = index;
+                            _selectedTabIndex = 0; // Return to Dashboard to view filtered accounts
+                          });
+                        },
+                        onAddAccount: _handleAddAccount,
+                        onSignOut: _handleSignOut,
+                      ),
 
                     // Active Tab Content
                     Expanded(

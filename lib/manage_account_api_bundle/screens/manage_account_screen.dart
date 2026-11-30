@@ -5654,144 +5654,210 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     required VoidCallback onSave,
     bool isSaving = false,
   }) {
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 840),
-        child: Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF24272B) : Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isDark ? const Color(0xFF3C4043) : const Color(0xFFDADCE0),
-            ),
-          ),
-          padding: EdgeInsets.all(
-            MediaQuery.of(context).size.width < 600 ? 20 : 28,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // In-card Back Header: "←  Personal info" (Screenshots 2-6)
-              InkWell(
-                onTap: () => setState(() => _personalInfoSubPage = null),
-                borderRadius: BorderRadius.circular(8),
-                splashColor: Colors.transparent,
-                highlightColor: Colors.transparent,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 24),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.arrow_back,
-                        size: 18,
-                        color: isDark ? Colors.white70 : const Color(0xFF1A73E8),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Personal info',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: isDark ? Colors.white70 : const Color(0xFF1A73E8),
-                        ),
-                      ),
-                    ],
-                  ),
+    void handleSave() {
+      if (!isSaving) {
+        onSave();
+      }
+    }
+
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.enter): handleSave,
+        const SingleActivator(LogicalKeyboardKey.numpadEnter): handleSave,
+      },
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: (node, event) {
+          if (event is KeyDownEvent &&
+              (event.logicalKey == LogicalKeyboardKey.enter ||
+               event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
+            handleSave();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 840),
+            child: Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF24272B) : Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: isDark ? const Color(0xFF3C4043) : const Color(0xFFDADCE0),
                 ),
               ),
-
-              // Title
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w600,
-                  color: isDark ? Colors.white : const Color(0xFF202124),
-                ),
+              padding: EdgeInsets.all(
+                MediaQuery.of(context).size.width < 600 ? 20 : 28,
               ),
-              const SizedBox(height: 6),
-
-              // Subtitle
-              Text(
-                subtitle,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: isDark ? Colors.white60 : const Color(0xFF5F6368),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Field Content
-              ...children,
-
-              const SizedBox(height: 28),
-
-              // Action Buttons: Cancel (Outlined) & Save (Filled Blue)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  OutlinedButton(
-                    onPressed: () => setState(() => _personalInfoSubPage = null),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF1A73E8),
-                      side: BorderSide(
-                        color: isDark
-                            ? const Color(0xFF5F6368)
-                            : const Color(0xFFDADCE0),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 12,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    child: const Text(
-                      'Cancel',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  FilledButton(
-                    onPressed: isSaving ? null : onSave,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF1A73E8),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 12,
-                      ),
-                    ),
-                    child: isSaving
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text(
-                            'Save',
+                  // In-card Back Header: "←  Personal info" (Screenshots 2-6)
+                  InkWell(
+                    onTap: () => setState(() => _personalInfoSubPage = null),
+                    borderRadius: BorderRadius.circular(8),
+                    splashColor: Colors.transparent,
+                    highlightColor: Colors.transparent,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 24),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.arrow_back,
+                            size: 18,
+                            color: isDark ? Colors.white70 : const Color(0xFF1A73E8),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Personal info',
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
+                              color: isDark ? Colors.white70 : const Color(0xFF1A73E8),
                             ),
                           ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // Title
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white : const Color(0xFF202124),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+
+                  // Subtitle
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: isDark ? Colors.white60 : const Color(0xFF5F6368),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Field Content
+                  ...children,
+
+                  const SizedBox(height: 28),
+
+                  // Action Buttons: Cancel (Outlined) & Save (Filled Blue)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      OutlinedButton(
+                        onPressed: () => setState(() => _personalInfoSubPage = null),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF1A73E8),
+                          side: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF5F6368)
+                                : const Color(0xFFDADCE0),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 12,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        child: const Text(
+                          'Cancel',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      FilledButton(
+                        onPressed: isSaving ? null : onSave,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF1A73E8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 12,
+                          ),
+                        ),
+                        child: isSaving
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text(
+                                'Save',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSubPageTextField({
+    required TextEditingController controller,
+    required bool isDark,
+    required VoidCallback onSave,
+    TextInputType keyboardType = TextInputType.text,
+    TextInputAction textInputAction = TextInputAction.done,
+    String? hintText,
+    int minLines = 1,
+    int maxLines = 1,
+    bool autofocus = true,
+  }) {
+    return Focus(
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent &&
+            (event.logicalKey == LogicalKeyboardKey.enter ||
+             event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
+          onSave();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: TextField(
+        controller: controller,
+        autofocus: autofocus,
+        keyboardType: keyboardType,
+        textInputAction: textInputAction,
+        minLines: minLines,
+        maxLines: maxLines,
+        onSubmitted: (_) => onSave(),
+        onEditingComplete: () => onSave(),
+        style: TextStyle(
+          fontSize: 15,
+          color: isDark ? Colors.white : const Color(0xFF202124),
+        ),
+        decoration: _buildSubPageInputDecoration(
+          isDark: isDark,
+          hintText: hintText,
         ),
       ),
     );
@@ -5807,30 +5873,19 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
       onSave: () => _saveName(account),
       children: [
         _buildFieldLabel('First name', isDark),
-        TextField(
+        _buildSubPageTextField(
           controller: _editFirstNameController,
+          isDark: isDark,
+          onSave: () => _saveName(account),
           textInputAction: TextInputAction.next,
-          style: TextStyle(
-            fontSize: 15,
-            color: isDark ? Colors.white : const Color(0xFF202124),
-          ),
-          decoration: _buildSubPageInputDecoration(
-            isDark: isDark,
-          ),
         ),
         const SizedBox(height: 16),
         _buildFieldLabel('Last name', isDark),
-        TextField(
+        _buildSubPageTextField(
           controller: _editLastNameController,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _saveName(account),
-          style: TextStyle(
-            fontSize: 15,
-            color: isDark ? Colors.white : const Color(0xFF202124),
-          ),
-          decoration: _buildSubPageInputDecoration(
-            isDark: isDark,
-          ),
+          isDark: isDark,
+          onSave: () => _saveName(account),
+          autofocus: false,
         ),
       ],
     );
@@ -5846,17 +5901,10 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
       onSave: () => _saveNickname(account),
       children: [
         _buildFieldLabel('Nickname', isDark),
-        TextField(
+        _buildSubPageTextField(
           controller: _editNicknameController,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _saveNickname(account),
-          style: TextStyle(
-            fontSize: 15,
-            color: isDark ? Colors.white : const Color(0xFF202124),
-          ),
-          decoration: _buildSubPageInputDecoration(
-            isDark: isDark,
-          ),
+          isDark: isDark,
+          onSave: () => _saveNickname(account),
         ),
       ],
     );
@@ -5872,17 +5920,10 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
       onSave: () => _saveDisplayName(account),
       children: [
         _buildFieldLabel('Display Name', isDark),
-        TextField(
+        _buildSubPageTextField(
           controller: _editDisplayNameController,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _saveDisplayName(account),
-          style: TextStyle(
-            fontSize: 15,
-            color: isDark ? Colors.white : const Color(0xFF202124),
-          ),
-          decoration: _buildSubPageInputDecoration(
-            isDark: isDark,
-          ),
+          isDark: isDark,
+          onSave: () => _saveDisplayName(account),
         ),
       ],
     );
@@ -6007,18 +6048,11 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
       onSave: () => _saveRecoveryEmail(account),
       children: [
         _buildFieldLabel('Recovery Email', isDark),
-        TextField(
+        _buildSubPageTextField(
           controller: _editRecoveryEmailController,
+          isDark: isDark,
+          onSave: () => _saveRecoveryEmail(account),
           keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _saveRecoveryEmail(account),
-          style: TextStyle(
-            fontSize: 15,
-            color: isDark ? Colors.white : const Color(0xFF202124),
-          ),
-          decoration: _buildSubPageInputDecoration(
-            isDark: isDark,
-          ),
         ),
       ],
     );
@@ -6035,18 +6069,11 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
       onSave: () => _savePhone(account),
       children: [
         _buildFieldLabel('Phone number', isDark),
-        TextField(
+        _buildSubPageTextField(
           controller: _editPhoneController,
+          isDark: isDark,
+          onSave: () => _savePhone(account),
           keyboardType: TextInputType.phone,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _savePhone(account),
-          style: TextStyle(
-            fontSize: 15,
-            color: isDark ? Colors.white : const Color(0xFF202124),
-          ),
-          decoration: _buildSubPageInputDecoration(
-            isDark: isDark,
-          ),
         ),
       ],
     );
@@ -6062,17 +6089,10 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
       onSave: () => _saveHomeAddress(account),
       children: [
         _buildFieldLabel('Home address', isDark),
-        TextField(
+        _buildSubPageTextField(
           controller: _editHomeAddressController,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _saveHomeAddress(account),
-          style: TextStyle(
-            fontSize: 15,
-            color: isDark ? Colors.white : const Color(0xFF202124),
-          ),
-          decoration: _buildSubPageInputDecoration(
-            isDark: isDark,
-          ),
+          isDark: isDark,
+          onSave: () => _saveHomeAddress(account),
         ),
       ],
     );
@@ -6088,17 +6108,10 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
       onSave: () => _saveWorkAddress(account),
       children: [
         _buildFieldLabel('Work address', isDark),
-        TextField(
+        _buildSubPageTextField(
           controller: _editWorkAddressController,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _saveWorkAddress(account),
-          style: TextStyle(
-            fontSize: 15,
-            color: isDark ? Colors.white : const Color(0xFF202124),
-          ),
-          decoration: _buildSubPageInputDecoration(
-            isDark: isDark,
-          ),
+          isDark: isDark,
+          onSave: () => _saveWorkAddress(account),
         ),
       ],
     );
@@ -6114,17 +6127,10 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
       onSave: () => _saveOccupation(account),
       children: [
         _buildFieldLabel('Occupation', isDark),
-        TextField(
+        _buildSubPageTextField(
           controller: _editOccupationController,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _saveOccupation(account),
-          style: TextStyle(
-            fontSize: 15,
-            color: isDark ? Colors.white : const Color(0xFF202124),
-          ),
-          decoration: _buildSubPageInputDecoration(
-            isDark: isDark,
-          ),
+          isDark: isDark,
+          onSave: () => _saveOccupation(account),
         ),
       ],
     );
@@ -6140,19 +6146,14 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
       onSave: () => _saveBio(account),
       children: [
         _buildFieldLabel('Bio', isDark),
-        TextField(
+        _buildSubPageTextField(
           controller: _editBioController,
+          isDark: isDark,
+          onSave: () => _saveBio(account),
           minLines: 4,
           maxLines: 6,
           textInputAction: TextInputAction.newline,
-          style: TextStyle(
-            fontSize: 15,
-            color: isDark ? Colors.white : const Color(0xFF202124),
-          ),
-          decoration: _buildSubPageInputDecoration(
-            isDark: isDark,
-            hintText: 'Tell us about yourself...',
-          ),
+          hintText: 'Tell us about yourself...',
         ),
       ],
     );

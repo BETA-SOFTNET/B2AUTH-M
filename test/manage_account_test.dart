@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -285,6 +286,44 @@ void main() {
       // Should show Display Name sub-page (Image 6)
       expect(find.text('Choose how you want your name to appear in profiles and emails.'), findsOneWidget);
       expect(find.text('Display Name'), findsWidgets);
+    });
+
+    testWidgets('Pressing Enter in sub-page saves details and returns to Personal info without clicking Save button', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: ManageAccountScreen(initialTab: 1),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tap NICKNAME row
+      await tester.tap(find.text('NICKNAME'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Your nickname can be seen by people when you communicate with them.'), findsOneWidget);
+
+      // Enter new text in TextField
+      final textFieldFinder = find.byType(TextField);
+      expect(textFieldFinder, findsOneWidget);
+      await tester.enterText(textFieldFinder, 'Ramani Team');
+      await tester.pump();
+
+      // Send Enter key (desktop keyboard Return)
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      // Verify sub-page automatically closed and returned to Basic info
+      expect(find.text('Basic info'), findsOneWidget);
+      expect(find.text('Your nickname can be seen by people when you communicate with them.'), findsNothing);
     });
   });
 }
