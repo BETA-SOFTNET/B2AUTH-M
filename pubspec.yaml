@@ -96,6 +96,7 @@ flutter:
     - assets/beta_logo .jpg
     - assets/beta_logo.jpg
     - assets/beta_logo_hd.png
+    - assets/beta_logo_withname.jpg
     - assets/bnx_mail_logo.png
     - assets/cliks_logo.png
     - assets/cliks_business_img.png

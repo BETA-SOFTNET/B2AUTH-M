@@ -1633,14 +1633,20 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(4),
                     child: Image.asset(
-                      'assets/beta_logo.jpg',
+                      'assets/beta_logo_withname.jpg',
                       height: 32,
                       width: 32,
                       fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) => const Icon(
-                        Icons.account_circle,
-                        size: 32,
-                        color: Color(0xFF1A73E8),
+                      errorBuilder: (context, error, stackTrace) => Image.asset(
+                        'assets/beta_logo.jpg',
+                        height: 32,
+                        width: 32,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) => const Icon(
+                          Icons.account_circle,
+                          size: 32,
+                          color: Color(0xFF1A73E8),
+                        ),
                       ),
                     ),
                   ),

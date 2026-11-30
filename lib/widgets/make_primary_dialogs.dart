@@ -245,20 +245,25 @@ class _MakePrimaryFlowDialogState extends State<MakePrimaryFlowDialog> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: Image.asset(
-          'assets/beta_logo.jpg',
+          'assets/beta_logo_withname.jpg',
           height: 48,
           fit: BoxFit.contain,
           errorBuilder: (context, error, stackTrace) => Image.asset(
-            'assets/beta_logo_hd.png',
+            'assets/beta_logo.jpg',
             height: 48,
             fit: BoxFit.contain,
-            errorBuilder: (ctx, err, st) => const Text(
-              'B',
-              style: TextStyle(
-                fontFamily: 'serif',
-                fontSize: 34,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1E3A8A),
+            errorBuilder: (context, error, stackTrace) => Image.asset(
+              'assets/beta_logo_hd.png',
+              height: 48,
+              fit: BoxFit.contain,
+              errorBuilder: (ctx, err, st) => const Text(
+                'B',
+                style: TextStyle(
+                  fontFamily: 'serif',
+                  fontSize: 34,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1E3A8A),
+                ),
               ),
             ),
           ),

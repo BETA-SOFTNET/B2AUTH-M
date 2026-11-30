@@ -98,6 +98,10 @@ void main() {
       expect(find.byType(MacOsStoragePage), findsOneWidget);
       expect(find.text('Beta'), findsWidgets);
 
+      // Verify back button is present near beta logo on desktop / all OS platforms
+      final backButtonFinder = find.byIcon(Icons.arrow_back_rounded);
+      expect(backButtonFinder, findsWidgets);
+
       // Verify tabs exist
       expect(find.text('BNX Mail'), findsWidgets);
       expect(find.text('Cliks'), findsWidgets);
@@ -141,6 +145,37 @@ void main() {
 
       // Verify Settings options display
       expect(find.textContaining('Storage Unit'), findsWidgets);
+
+      // Click on Cliks in sidebar
+      final cliksTab = find.text('Cliks');
+      expect(cliksTab, findsWidgets);
+      await tester.tap(cliksTab.first);
+      await tester.pumpAndSettle();
+
+      // Verify Cliks Storage view displays (Image 1 & 2)
+      expect(find.text('Cliks Storage'), findsOneWidget);
+      expect(find.text('Track how your 1 GB storage is used in Cliks.'), findsOneWidget);
+      expect(find.text('Typical Storage Share'), findsWidgets);
+      expect(find.text('Books & Accounting'), findsOneWidget);
+      expect(find.text('35%'), findsOneWidget);
+      expect(find.text('Finance & Investments'), findsOneWidget);
+      expect(find.text('25%'), findsOneWidget);
+      expect(find.textContaining('Keep your storage light! Review cache logs, large attachments, or database backups inside Cliks.'), findsOneWidget);
+
+      // Click on Cliks Business in sidebar
+      final cliksBusinessTab = find.text('Cliks Business');
+      expect(cliksBusinessTab, findsWidgets);
+      await tester.tap(cliksBusinessTab.first);
+      await tester.pumpAndSettle();
+
+      // Verify Cliks Business Storage view displays (Image 3 & 4)
+      expect(find.text('Cliks Business Storage'), findsOneWidget);
+      expect(find.text('Track how your 1 GB storage is used in Cliks Business.'), findsOneWidget);
+      expect(find.text('Storage by Category'), findsOneWidget);
+      expect(find.text('Audit & Tax (FIN-PRO)'), findsOneWidget);
+      expect(find.text('Sales & Purchases'), findsOneWidget);
+      expect(find.text('0%'), findsWidgets);
+      expect(find.textContaining('Keep your storage light! Review cache logs, large attachments, or database backups inside Cliks Business.'), findsOneWidget);
     });
     testWidgets('MacOsStoragePage mounts and renders for specific accountEmail', (tester) async {
       tester.view.physicalSize = const Size(1440, 900);
@@ -163,6 +198,34 @@ void main() {
 
       expect(find.byType(MacOsStoragePage), findsOneWidget);
       expect(find.text('ravi kumar'), findsOneWidget);
+    });
+
+    testWidgets('Tapping back button near Beta logo invokes onBack callback', (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      bool backCalled = false;
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: MacOsStoragePage(
+              backButtonTooltip: 'Back to Account',
+              onBack: () => backCalled = true,
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final backBtn = find.byIcon(Icons.arrow_back_rounded);
+      expect(backBtn, findsOneWidget);
+      await tester.tap(backBtn);
+      await tester.pumpAndSettle();
+
+      expect(backCalled, isTrue);
     });
   });
 

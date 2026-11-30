@@ -351,29 +351,28 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       ),
       child: Row(
         children: [
-          // On mobile, show back button
-          if (isMobile) ...[
-            IconButton(
-              icon: const Icon(
-                Icons.arrow_back_rounded,
-                size: 20,
-                color: Color(0xFF0F172A),
-              ),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              tooltip: widget.backButtonTooltip,
-              onPressed: () {
-                if (widget.onBack != null) {
-                  widget.onBack!();
-                } else if (Navigator.of(context).canPop()) {
-                  Navigator.of(context).pop();
-                } else {
-                  Navigator.of(context).maybePop();
-                }
-              },
+          // Back button near the Beta logo on top left (for all OS platforms)
+          IconButton(
+            icon: const Icon(
+              Icons.arrow_back_rounded,
+              size: 20,
+              color: Color(0xFF0F172A),
             ),
-            const SizedBox(width: 4),
-          ],
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+            tooltip: widget.backButtonTooltip,
+            onPressed: () {
+              if (widget.onBack != null) {
+                widget.onBack!();
+              } else if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              } else {
+                Navigator.of(context).maybePop();
+              }
+            },
+          ),
+          const SizedBox(width: 4),
+
           // Beta Logo & Brand Name (Back Navigation)
           Tooltip(
             message: widget.backButtonTooltip,
@@ -1039,14 +1038,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
   }
 
   // ═══════════════════════════════════════════════════════════════
-  // VIEW 1: CLIKS BUSINESS STORAGE (Image 1 & 4)
+  // VIEW 1: CLIKS BUSINESS STORAGE (Image 3 & 4)
   // ═══════════════════════════════════════════════════════════════
   Widget _buildCliksBusinessView({bool isMobile = false}) {
-    final quotaAsync = ref.watch(storageQuotaProvider);
-    final quota = quotaAsync.valueOrNull;
-    final bool isLoading = quotaAsync.isLoading && quota == null;
-    final bool isError = quotaAsync.hasError && quota == null;
-
     final headerTitleWidget = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1065,7 +1059,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               ),
             ),
             Text(
-              '  ›  ',
+              '  >  ',
               style: GoogleFonts.inter(
                 fontSize: 12,
                 color: const Color(0xFF94A3B8),
@@ -1082,30 +1076,20 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           ],
         ),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            _buildCliksBusinessLogo(size: 26),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Cliks Business Storage',
-                style: GoogleFonts.inter(
-                  fontSize: isMobile ? 22 : 24,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
-                  letterSpacing: -0.4,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
+        Text(
+          'Cliks Business Storage',
+          style: GoogleFonts.inter(
+            fontSize: isMobile ? 20 : 24,
+            fontWeight: FontWeight.w800,
+            color: const Color(0xFF0F172A),
+            letterSpacing: -0.4,
+          ),
         ),
         const SizedBox(height: 3),
         Text(
-          'Track how your ${quota?.limitFormatted ?? '...'} storage is used in Cliks Business.',
+          'Track how your 1 GB storage is used in Cliks Business.',
           style: GoogleFonts.inter(
-            fontSize: 13,
+            fontSize: isMobile ? 12 : 13,
             color: const Color(0xFF64748B),
           ),
         ),
@@ -1209,53 +1193,6 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
 
         const SizedBox(height: 24),
 
-        if (quotaAsync.hasError) ...[
-          Container(
-            width: double.infinity,
-            margin: const EdgeInsets.only(bottom: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFEF2F2),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFFECACA)),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  LucideIcons.alertCircle,
-                  size: 18,
-                  color: Color(0xFFDC2626),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Unable to fetch real-time storage quota. Check connection.',
-                    style: GoogleFonts.inter(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      color: const Color(0xFF991B1B),
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: _triggerRefresh,
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    foregroundColor: const Color(0xFFDC2626),
-                  ),
-                  child: const Text(
-                    'Retry',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-
         // ─── SUMMARY STATS CARD ───
         Container(
           width: double.infinity,
@@ -1276,63 +1213,32 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             builder: (context, constraints) {
               final statsRow = Row(
                 children: [
-                  // Circular Donut Progress Meter
+                  // Circular Donut Progress Meter (Empty track ring matching Image 3 & 4)
                   SizedBox(
                     width: 90,
                     height: 90,
                     child: CustomPaint(
                       painter: _DonutRingPainter(
-                        progress: (isLoading || isError || quota == null)
-                            ? 0.0
-                            : quota.fraction,
-                        color: const Color(0xFF6366F1),
-                        trackColor: const Color(0xFFEDE9FE),
+                        progress: 0.0,
+                        color: const Color(0xFF8B5CF6),
+                        trackColor: const Color(0xFFF1F5F9),
                       ),
-                      child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              (isLoading || isError || quota == null)
-                                  ? '--'
-                                  : quota.percentageFormatted,
-                              style: GoogleFonts.inter(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w900,
-                                color: const Color(0xFF0F172A),
-                                height: 1.0,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'USED',
-                              style: GoogleFonts.inter(
-                                fontSize: 8.5,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF64748B),
-                                letterSpacing: 0.4,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      child: const SizedBox.shrink(),
                     ),
                   ),
                   const SizedBox(width: 28),
 
-                  // Stat 1: USED
+                  // Stat 1: 0 Bytes USED (0% Used)
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          (isLoading || isError || quota == null)
-                              ? 'Loading...'
-                              : quota.usedFormatted,
+                          '0 Bytes',
                           style: GoogleFonts.inter(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
-                            color: const Color(0xFF7C3AED),
+                            color: const Color(0xFF8B5CF6),
                             letterSpacing: -0.4,
                           ),
                         ),
@@ -1348,9 +1254,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          (isLoading || isError || quota == null)
-                              ? 'Calculating...'
-                              : '${quota.percentageFormatted} Used',
+                          '0% Used',
                           style: GoogleFonts.inter(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
@@ -1361,15 +1265,13 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     ),
                   ),
 
-                  // Stat 2: AVAILABLE
+                  // Stat 2: 1 GB AVAILABLE
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          (isLoading || isError || quota == null)
-                              ? 'Loading...'
-                              : quota.availableFormatted,
+                          '1 GB',
                           style: GoogleFonts.inter(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
@@ -1391,15 +1293,13 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     ),
                   ),
 
-                  // Stat 3: TOTAL CAPACITY
+                  // Stat 3: 1 GB TOTAL CAPACITY
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          (isLoading || isError || quota == null)
-                              ? 'Loading...'
-                              : quota.limitFormatted,
+                          '1 GB',
                           style: GoogleFonts.inter(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
@@ -1421,7 +1321,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     ),
                   ),
 
-                  // Stat 4: Dynamic Status
+                  // Stat 4: • Healthy PLENTY OF SPACE AVAILABLE
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1431,24 +1331,18 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                             Container(
                               width: 7,
                               height: 7,
-                              decoration: BoxDecoration(
-                                color: (isLoading || isError || quota == null)
-                                    ? const Color(0xFF94A3B8)
-                                    : quota.statusColor,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF10B981),
                                 shape: BoxShape.circle,
                               ),
                             ),
                             const SizedBox(width: 5),
                             Text(
-                              (isLoading || isError || quota == null)
-                                  ? 'Updating'
-                                  : quota.status,
+                              'Healthy',
                               style: GoogleFonts.inter(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w900,
-                                color: (isLoading || isError || quota == null)
-                                    ? const Color(0xFF94A3B8)
-                                    : quota.statusColor,
+                                color: const Color(0xFF10B981),
                                 letterSpacing: -0.4,
                               ),
                             ),
@@ -1456,9 +1350,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          (isLoading || isError || quota == null)
-                              ? 'UPDATING STORAGE STATUS...'
-                              : quota.statusDescription,
+                          'PLENTY OF SPACE AVAILABLE',
                           style: GoogleFonts.inter(
                             fontSize: 9,
                             fontWeight: FontWeight.w700,
@@ -1505,111 +1397,123 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               ),
             ],
           ),
-          child: Column(
-            children: [
-              // Header Row
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 16,
-                ),
-                child: Row(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: isMobile
+                ? const BouncingScrollPhysics()
+                : const NeverScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: isMobile ? 540 : 0),
+              child: SizedBox(
+                width: isMobile ? 540 : null,
+                child: Column(
                   children: [
-                    Expanded(
-                      flex: 4,
-                      child: Text(
-                        'Storage by Category',
-                        style: GoogleFonts.inter(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFF0F172A),
-                        ),
+                    // Header Row
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 16,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            flex: 4,
+                            child: Text(
+                              'Storage by Category',
+                              style: GoogleFonts.inter(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF0F172A),
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            flex: 2,
+                            child: Text(
+                              'USED',
+                              style: GoogleFonts.inter(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF64748B),
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            flex: 4,
+                            child: Text(
+                              'TYPE',
+                              style: GoogleFonts.inter(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF64748B),
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        'USED',
-                        style: GoogleFonts.inter(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF64748B),
-                          letterSpacing: 0.5,
-                        ),
-                      ),
+                    const Divider(height: 1, color: Color(0xFFF1F5F9)),
+
+                    // Category Rows (All 0% matching Image 3 & 4)
+                    _buildCategoryRow(
+                      dotColor: const Color(0xFF2563EB),
+                      name: 'Audit & Tax (FIN-PRO)',
+                      percent: '0%',
+                      badgeBg: const Color(0xFFEFF6FF),
+                      badgeBorder: const Color(0xFFBFDBFE),
+                      badgeText: const Color(0xFF2563EB),
+                      typeDesc: 'PDFs, XLS, Signed Certificates',
                     ),
-                    Expanded(
-                      flex: 4,
-                      child: Text(
-                        'TYPE',
-                        style: GoogleFonts.inter(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF64748B),
-                          letterSpacing: 0.5,
-                        ),
-                      ),
+                    const Divider(height: 1, color: Color(0xFFF8FAFC)),
+
+                    _buildCategoryRow(
+                      dotColor: const Color(0xFF10B981),
+                      name: 'Sales & Purchases',
+                      percent: '0%',
+                      badgeBg: const Color(0xFFECFDF5),
+                      badgeBorder: const Color(0xFFA7F3D0),
+                      badgeText: const Color(0xFF059669),
+                      typeDesc: 'PDF Invoices, Vendor Bills',
+                    ),
+                    const Divider(height: 1, color: Color(0xFFF8FAFC)),
+
+                    _buildCategoryRow(
+                      dotColor: const Color(0xFF7C3AED),
+                      name: 'Expenses',
+                      percent: '0%',
+                      badgeBg: const Color(0xFFF5F3FF),
+                      badgeBorder: const Color(0xFFDDD6FE),
+                      badgeText: const Color(0xFF7C3AED),
+                      typeDesc: 'Receipt Scans, Images',
+                    ),
+                    const Divider(height: 1, color: Color(0xFFF8FAFC)),
+
+                    _buildCategoryRow(
+                      dotColor: const Color(0xFFF59E0B),
+                      name: 'HR & Payroll',
+                      percent: '0%',
+                      badgeBg: const Color(0xFFFFFBEB),
+                      badgeBorder: const Color(0xFFFDE68A),
+                      badgeText: const Color(0xFFD97706),
+                      typeDesc: 'ID Documents, Payslip PDFs',
+                    ),
+                    const Divider(height: 1, color: Color(0xFFF8FAFC)),
+
+                    _buildCategoryRow(
+                      dotColor: const Color(0xFF0284C7),
+                      name: 'Inventory & Media',
+                      percent: '0%',
+                      badgeBg: const Color(0xFFF0F9FF),
+                      badgeBorder: const Color(0xFFBAE6FD),
+                      badgeText: const Color(0xFF0284C7),
+                      typeDesc: 'Product Photos, Barcodes',
                     ),
                   ],
                 ),
               ),
-              const Divider(height: 1, color: Color(0xFFF1F5F9)),
-
-              // Category Rows
-              _buildCategoryRow(
-                dotColor: const Color(0xFF2563EB),
-                name: 'Audit & Tax (FIN-PRO)',
-                percent: '9%',
-                badgeBg: const Color(0xFFEFF6FF),
-                badgeBorder: const Color(0xFFBFDBFE),
-                badgeText: const Color(0xFF2563EB),
-                typeDesc: 'PDFs, XLS, Signed Certificates',
-              ),
-              const Divider(height: 1, color: Color(0xFFF8FAFC)),
-
-              _buildCategoryRow(
-                dotColor: const Color(0xFF10B981),
-                name: 'Sales & Purchases',
-                percent: '25%',
-                badgeBg: const Color(0xFFECFDF5),
-                badgeBorder: const Color(0xFFA7F3D0),
-                badgeText: const Color(0xFF059669),
-                typeDesc: 'PDF Invoices, Vendor Bills',
-              ),
-              const Divider(height: 1, color: Color(0xFFF8FAFC)),
-
-              _buildCategoryRow(
-                dotColor: const Color(0xFF7C3AED),
-                name: 'Expenses',
-                percent: '14%',
-                badgeBg: const Color(0xFFF5F3FF),
-                badgeBorder: const Color(0xFFDDD6FE),
-                badgeText: const Color(0xFF7C3AED),
-                typeDesc: 'Receipt Scans, Images',
-              ),
-              const Divider(height: 1, color: Color(0xFFF8FAFC)),
-
-              _buildCategoryRow(
-                dotColor: const Color(0xFFF59E0B),
-                name: 'HR & Payroll',
-                percent: '0%',
-                badgeBg: const Color(0xFFFFFBEB),
-                badgeBorder: const Color(0xFFFDE68A),
-                badgeText: const Color(0xFFD97706),
-                typeDesc: 'ID Documents, Payslip PDFs',
-              ),
-              const Divider(height: 1, color: Color(0xFFF8FAFC)),
-
-              _buildCategoryRow(
-                dotColor: const Color(0xFF0284C7),
-                name: 'Inventory & Media',
-                percent: '42%',
-                badgeBg: const Color(0xFFF0FDFA),
-                badgeBorder: const Color(0xFF99F6E4),
-                badgeText: const Color(0xFF0D9488),
-                typeDesc: 'Product Photos, Barcodes',
-              ),
-            ],
+            ),
           ),
         ),
 
@@ -1620,13 +1524,13 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           decoration: BoxDecoration(
-            color: const Color(0xFFF0F9FF),
+            color: const Color(0xFFEFF6FF),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFBAE6FD)),
+            border: Border.all(color: const Color(0xFFDBEAFE)),
           ),
           child: Row(
             children: [
-              const Icon(LucideIcons.info, size: 16, color: Color(0xFF0284C7)),
+              const Icon(LucideIcons.info, size: 16, color: Color(0xFF2563EB)),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -1634,7 +1538,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF0369A1),
+                    color: const Color(0xFF1E40AF),
                   ),
                 ),
               ),
@@ -1655,7 +1559,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
     required String typeDesc,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 15),
       child: Row(
         children: [
           // Category with colored dot
@@ -1678,9 +1582,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF1E293B),
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF0F172A),
                     ),
                   ),
                 ),
@@ -1695,18 +1599,17 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 3,
+                    horizontal: 14,
+                    vertical: 4,
                   ),
                   decoration: BoxDecoration(
                     color: badgeBg,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: badgeBorder),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     percent,
                     style: GoogleFonts.inter(
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: badgeText,
                     ),
@@ -1724,8 +1627,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.inter(
-                fontSize: 12,
-                color: const Color(0xFF64748B),
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: const Color(0xFF475569),
               ),
             ),
           ),
@@ -1762,7 +1666,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               ),
             ),
             Text(
-              '  ›  ',
+              '  >  ',
               style: GoogleFonts.inter(
                 fontSize: 12,
                 color: const Color(0xFF94A3B8),
@@ -3715,29 +3619,35 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
 
   Widget _buildBetaHeaderLogo({double size = 32}) {
     return Image.asset(
-      'assets/beta_logo.jpg',
+      'assets/beta_logo_withname.jpg',
       width: size,
       height: size,
       fit: BoxFit.contain,
       errorBuilder: (context, error, stackTrace) => Image.asset(
-        'lib/standalone_macos_storage/assets/beta_logo_hd.png',
+        'lib/standalone_macos_storage/assets/beta_logo_withname.jpg',
         width: size,
         height: size,
         fit: BoxFit.contain,
-        errorBuilder: (context, error, stackTrace) => Container(
-          width: size * 0.9,
-          height: size * 0.9,
-          decoration: BoxDecoration(
-            color: const Color(0xFF2563EB),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            'B',
-            style: GoogleFonts.inter(
-              color: Colors.white,
-              fontWeight: FontWeight.w900,
-              fontSize: size * 0.6,
+        errorBuilder: (context, error, stackTrace) => Image.asset(
+          'assets/beta_logo.jpg',
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) => Container(
+            width: size * 0.9,
+            height: size * 0.9,
+            decoration: BoxDecoration(
+              color: const Color(0xFF2563EB),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              'B',
+              style: GoogleFonts.inter(
+                color: Colors.white,
+                fontWeight: FontWeight.w900,
+                fontSize: size * 0.6,
+              ),
             ),
           ),
         ),
@@ -3769,7 +3679,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               ),
             ),
             Text(
-              '  ›  ',
+              '  >  ',
               style: GoogleFonts.inter(
                 fontSize: 12,
                 color: const Color(0xFF94A3B8),
@@ -4532,7 +4442,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               ),
             ),
             Text(
-              '  ›  ',
+              '  >  ',
               style: GoogleFonts.inter(
                 fontSize: 12,
                 color: const Color(0xFF94A3B8),
@@ -4749,7 +4659,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
-                            color: const Color(0xFF0F172A),
+                            color: const Color(0xFF10B981),
                             letterSpacing: -0.4,
                           ),
                         ),
