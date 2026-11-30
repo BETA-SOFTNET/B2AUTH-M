@@ -96,6 +96,41 @@ void main() {
       expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('Compact sidebar does not overflow at small window height (width 68, height 320)', (tester) async {
+      tester.view.physicalSize = const Size(68, 320);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        createTestWidget(
+          MacOsSidebar(
+            isCompact: true,
+            selectedFilterIndex: 0,
+            onFilterSelected: (_) {},
+            onAddAccount: () {},
+            onSignOut: () {},
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Responsive Settings View Header Tests', () {
+    testWidgets('Settings View header renders Account Settings title and Manage Account button', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(createTestWidget(const MacOsSettingsView()));
+      await tester.pump();
+
+      expect(find.text('Account Settings'), findsOneWidget);
+      expect(find.text('Manage Account'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('Responsive Security View Tests', () {

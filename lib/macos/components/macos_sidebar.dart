@@ -35,94 +35,105 @@ class MacOsSidebar extends StatelessWidget {
           right: BorderSide(color: MacOsTheme.border, width: 1.0),
         ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          _buildCompactItem(
-            index: 0,
-            icon: Icons.mail_outline_rounded,
-            label: 'All Accounts',
-          ),
-          const SizedBox(height: 6),
-          _buildCompactItem(
-            index: 1,
-            icon: Icons.check_circle_outline_rounded,
-            label: 'Primary Account',
-          ),
-          const SizedBox(height: 6),
-          _buildCompactItem(
-            index: 2,
-            icon: Icons.domain_outlined,
-            label: 'Business Account',
-          ),
-          const SizedBox(height: 6),
-          _buildCompactItem(
-            index: 3,
-            icon: Icons.person_outline_rounded,
-            label: 'Personal Account',
-          ),
-          const SizedBox(height: 6),
-          _buildCompactItem(
-            index: 4,
-            icon: Icons.person_outline_rounded,
-            label: 'Child Account',
-          ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    _buildCompactItem(
+                      index: 0,
+                      icon: Icons.mail_outline_rounded,
+                      label: 'All Accounts',
+                    ),
+                    const SizedBox(height: 6),
+                    _buildCompactItem(
+                      index: 1,
+                      icon: Icons.check_circle_outline_rounded,
+                      label: 'Primary Account',
+                    ),
+                    const SizedBox(height: 6),
+                    _buildCompactItem(
+                      index: 2,
+                      icon: Icons.domain_outlined,
+                      label: 'Business Account',
+                    ),
+                    const SizedBox(height: 6),
+                    _buildCompactItem(
+                      index: 3,
+                      icon: Icons.person_outline_rounded,
+                      label: 'Personal Account',
+                    ),
+                    const SizedBox(height: 6),
+                    _buildCompactItem(
+                      index: 4,
+                      icon: Icons.person_outline_rounded,
+                      label: 'Child Account',
+                    ),
 
-          const SizedBox(height: 16),
+                    const SizedBox(height: 12),
 
-          // Add account icon button
-          Tooltip(
-            message: 'Add account',
-            preferBelow: false,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: onAddAccount,
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.add,
-                    size: 20,
-                    color: MacOsTheme.textSecondary,
-                  ),
+                    // Add account icon button
+                    Tooltip(
+                      message: 'Add account',
+                      preferBelow: false,
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          onTap: onAddAccount,
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: Colors.transparent,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.add,
+                              size: 20,
+                              color: MacOsTheme.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    const Spacer(),
+
+                    // Sign Out icon button
+                    Tooltip(
+                      message: 'Sign Out',
+                      preferBelow: false,
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          onTap: onSignOut,
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: Colors.transparent,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.logout_rounded,
+                              size: 19,
+                              color: MacOsTheme.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ),
-
-          const Spacer(),
-
-          // Sign Out icon button
-          Tooltip(
-            message: 'Sign Out',
-            preferBelow: false,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: onSignOut,
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.logout_rounded,
-                    size: 19,
-                    color: MacOsTheme.textSecondary,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -175,117 +186,128 @@ class MacOsSidebar extends StatelessWidget {
           right: BorderSide(color: MacOsTheme.border, width: 1.0),
         ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Section Title: "YOUR ACCOUNTS"
-          const Padding(
-            padding: EdgeInsets.only(left: 12, bottom: 16),
-            child: Text(
-              'YOUR ACCOUNTS',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: MacOsTheme.textTertiary,
-                letterSpacing: 0.8,
-              ),
-            ),
-          ),
-
-          // Menu Items
-          _buildItem(
-            index: 0,
-            icon: Icons.mail_outline_rounded,
-            label: 'All Accounts',
-          ),
-          const SizedBox(height: 4),
-          _buildItem(
-            index: 1,
-            icon: Icons.check_circle_outline_rounded,
-            label: 'Primary Account',
-          ),
-          const SizedBox(height: 4),
-          _buildItem(
-            index: 2,
-            icon: Icons.domain_outlined,
-            label: 'Business Account',
-          ),
-          const SizedBox(height: 4),
-          _buildItem(
-            index: 3,
-            icon: Icons.person_outline_rounded,
-            label: 'Personal Account',
-          ),
-          const SizedBox(height: 4),
-          _buildItem(
-            index: 4,
-            icon: Icons.person_outline_rounded,
-            label: 'Child Account',
-          ),
-
-          const SizedBox(height: 16),
-
-          // Add Account Button
-          MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              onTap: onAddAccount,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Row(
-                  children: const [
-                    Icon(Icons.add, size: 16, color: MacOsTheme.textSecondary),
-                    SizedBox(width: 12),
-                    Expanded(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Section Title: "YOUR ACCOUNTS"
+                    const Padding(
+                      padding: EdgeInsets.only(left: 12, bottom: 16),
                       child: Text(
-                        'Add account',
+                        'YOUR ACCOUNTS',
                         style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: MacOsTheme.textSecondary,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: MacOsTheme.textTertiary,
+                          letterSpacing: 0.8,
                         ),
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 1,
+                      ),
+                    ),
+
+                    // Menu Items
+                    _buildItem(
+                      index: 0,
+                      icon: Icons.mail_outline_rounded,
+                      label: 'All Accounts',
+                    ),
+                    const SizedBox(height: 4),
+                    _buildItem(
+                      index: 1,
+                      icon: Icons.check_circle_outline_rounded,
+                      label: 'Primary Account',
+                    ),
+                    const SizedBox(height: 4),
+                    _buildItem(
+                      index: 2,
+                      icon: Icons.domain_outlined,
+                      label: 'Business Account',
+                    ),
+                    const SizedBox(height: 4),
+                    _buildItem(
+                      index: 3,
+                      icon: Icons.person_outline_rounded,
+                      label: 'Personal Account',
+                    ),
+                    const SizedBox(height: 4),
+                    _buildItem(
+                      index: 4,
+                      icon: Icons.person_outline_rounded,
+                      label: 'Child Account',
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Add Account Button
+                    MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        onTap: onAddAccount,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          child: Row(
+                            children: const [
+                              Icon(Icons.add, size: 16, color: MacOsTheme.textSecondary),
+                              SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'Add account',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: MacOsTheme.textSecondary,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    const Spacer(),
+
+                    // Bottom: Sign Out
+                    MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        onTap: onSignOut,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          child: Row(
+                            children: const [
+                              Icon(Icons.logout_rounded, size: 16, color: MacOsTheme.textSecondary),
+                              SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'Sign Out',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: MacOsTheme.textSecondary,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
             ),
-          ),
-
-          const Spacer(),
-
-          // Bottom: Sign Out
-          MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              onTap: onSignOut,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                child: Row(
-                  children: const [
-                    Icon(Icons.logout_rounded, size: 16, color: MacOsTheme.textSecondary),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Sign Out',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: MacOsTheme.textSecondary,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 1,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }

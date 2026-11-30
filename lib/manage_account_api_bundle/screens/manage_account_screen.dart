@@ -46,6 +46,21 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
 
   // Personal Info local state
   String? _lastLoadedEmail;
+  String? _personalInfoSubPage; // 'name', 'nickname', 'display_name', 'birthday', 'gender', 'recovery_email', 'phone', 'home_address', 'work_address', 'occupation', 'bio'
+  final _editFirstNameController = TextEditingController();
+  final _editLastNameController = TextEditingController();
+  final _editNicknameController = TextEditingController();
+  final _editDisplayNameController = TextEditingController();
+  final _editRecoveryEmailController = TextEditingController();
+  final _editPhoneController = TextEditingController();
+  final _editHomeAddressController = TextEditingController();
+  final _editWorkAddressController = TextEditingController();
+  final _editOccupationController = TextEditingController();
+  final _editBioController = TextEditingController();
+  String _editGender = 'Rather not say';
+  DateTime? _editBirthday;
+  bool _isSavingSubPage = false;
+
   String _nickname = 'Not set';
   String _displayName = 'Not set';
   String _gender = 'Rather not say';
@@ -132,6 +147,21 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
         _loadAccountData();
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _editFirstNameController.dispose();
+    _editLastNameController.dispose();
+    _editNicknameController.dispose();
+    _editDisplayNameController.dispose();
+    _editRecoveryEmailController.dispose();
+    _editPhoneController.dispose();
+    _editHomeAddressController.dispose();
+    _editWorkAddressController.dispose();
+    _editOccupationController.dispose();
+    _editBioController.dispose();
+    super.dispose();
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -1398,7 +1428,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
   // BUILD ENTRY POINT
   // ═══════════════════════════════════════════════════════════════════════════
   void _handleBackNavigation() {
-    if (_homeSubPage != 0) {
+    if (_personalInfoSubPage != null) {
+      setState(() => _personalInfoSubPage = null);
+    } else if (_homeSubPage != 0) {
       setState(() => _homeSubPage = 0);
     } else if (_selectedTab != 0) {
       setState(() => _selectedTab = 0);
@@ -1417,6 +1449,7 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     setState(() {
       _selectedTab = index;
       if (index == 0) _homeSubPage = 0;
+      _personalInfoSubPage = null;
     });
     final active = ref.read(activeAccountProvider);
     final email = active.email.isNotEmpty && active.email != 'loading'
@@ -1484,7 +1517,8 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     return PopScope(
       canPop:
           !isMobile ||
-          (_homeSubPage == 0 &&
+          (_personalInfoSubPage == null &&
+              _homeSubPage == 0 &&
               _selectedTab == 0 &&
               Navigator.of(context).canPop()),
       onPopInvokedWithResult: (didPop, result) {
@@ -3662,21 +3696,15 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     bool isDark,
     bool isMobile,
   ) {
-    final firstName = account.name.isNotEmpty
-        ? account.name.split(' ').first
-        : (_displayName != 'Not set' && _displayName.isNotEmpty
-              ? _displayName.split(' ').first
-              : (account.email.isNotEmpty
+    final displayName = (_displayName != 'Not set' && _displayName.isNotEmpty)
+        ? _displayName
+        : (account.displayName != null && account.displayName!.isNotEmpty
+            ? account.displayName!
+            : (account.name.isNotEmpty
+                ? account.name
+                : (account.email.isNotEmpty
                     ? account.email.split('@').first
-                    : 'User'));
-
-    final displayName = account.name.isNotEmpty
-        ? account.name
-        : (_displayName != 'Not set' && _displayName.isNotEmpty
-              ? _displayName
-              : (account.email.isNotEmpty
-                    ? account.email.split('@').first
-                    : 'User'));
+                    : 'User')));
 
     final dobText = _dob != null
         ? '${_dob!.day}/${_dob!.month}/${_dob!.year}'
@@ -3707,12 +3735,19 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Welcome Header (Screenshot 3: No avatar above title on Personal info)
+        // Welcome Header (Screenshots 2-6: Avatar circle + Welcome, Ravi K + Subtitle)
         Center(
           child: Column(
             children: [
+              AvatarWidget(
+                name: displayName,
+                avatarUrl: account.avatarUrl,
+                size: 76,
+                fontSize: 30,
+              ),
+              const SizedBox(height: 16),
               Text(
-                'Welcome, $firstName',
+                'Welcome, $displayName',
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w500,
@@ -3733,9 +3768,12 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 32),
 
-        // CARD 1: Basic info (Screenshot 3)
+        if (_personalInfoSubPage != null)
+          _buildPersonalInfoSubPage(account, isDark)
+        else ...[
+          // CARD 1: Basic info (Screenshot 3)
         _buildInfoCard(
           isDark: isDark,
           title: 'Basic info',
@@ -3937,6 +3975,7 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
           ],
         ),
         const SizedBox(height: 40),
+        ],
       ],
     );
   }
@@ -5529,484 +5568,999 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // DIALOGS & ACTION HANDLERS (Safe frontend data updates)
+  // SUB-PAGES & ACTION HANDLERS (Images 2-6: Exact match to web account pages)
+  // ═══════════════════════════════════════════════════════════════════════════
+  Widget _buildPersonalInfoSubPage(AccountModel account, bool isDark) {
+    switch (_personalInfoSubPage) {
+      case 'name':
+        return _buildNameSubPage(account, isDark);
+      case 'nickname':
+        return _buildNicknameSubPage(account, isDark);
+      case 'display_name':
+        return _buildDisplayNameSubPage(account, isDark);
+      case 'birthday':
+        return _buildBirthdaySubPage(account, isDark);
+      case 'gender':
+        return _buildGenderSubPage(account, isDark);
+      case 'recovery_email':
+        return _buildRecoveryEmailSubPage(account, isDark);
+      case 'phone':
+        return _buildPhoneSubPage(account, isDark);
+      case 'home_address':
+        return _buildHomeAddressSubPage(account, isDark);
+      case 'work_address':
+        return _buildWorkAddressSubPage(account, isDark);
+      case 'occupation':
+        return _buildOccupationSubPage(account, isDark);
+      case 'bio':
+        return _buildBioSubPage(account, isDark);
+      default:
+        return const SizedBox.shrink();
+    }
+  }
+
+  Widget _buildFieldLabel(String label, bool isDark) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: isDark ? Colors.white70 : const Color(0xFF3C4043),
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _buildSubPageInputDecoration({
+    required bool isDark,
+    String? hintText,
+  }) {
+    return InputDecoration(
+      hintText: hintText,
+      hintStyle: TextStyle(
+        color: isDark ? Colors.white38 : const Color(0xFF80868B),
+        fontSize: 15,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(
+          color: isDark ? const Color(0xFF5F6368) : const Color(0xFFDADCE0),
+        ),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(
+          color: isDark ? const Color(0xFF5F6368) : const Color(0xFFDADCE0),
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(
+          color: Color(0xFF1A73E8),
+          width: 1.5,
+        ),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    );
+  }
+
+  Widget _buildSubPageCard({
+    required bool isDark,
+    required String title,
+    required String subtitle,
+    required List<Widget> children,
+    required VoidCallback onSave,
+    bool isSaving = false,
+  }) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 840),
+        child: Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF24272B) : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDark ? const Color(0xFF3C4043) : const Color(0xFFDADCE0),
+            ),
+          ),
+          padding: EdgeInsets.all(
+            MediaQuery.of(context).size.width < 600 ? 20 : 28,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // In-card Back Header: "←  Personal info" (Screenshots 2-6)
+              InkWell(
+                onTap: () => setState(() => _personalInfoSubPage = null),
+                borderRadius: BorderRadius.circular(8),
+                splashColor: Colors.transparent,
+                highlightColor: Colors.transparent,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.arrow_back,
+                        size: 18,
+                        color: isDark ? Colors.white70 : const Color(0xFF1A73E8),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Personal info',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: isDark ? Colors.white70 : const Color(0xFF1A73E8),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Title
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? Colors.white : const Color(0xFF202124),
+                ),
+              ),
+              const SizedBox(height: 6),
+
+              // Subtitle
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: isDark ? Colors.white60 : const Color(0xFF5F6368),
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              // Field Content
+              ...children,
+
+              const SizedBox(height: 28),
+
+              // Action Buttons: Cancel (Outlined) & Save (Filled Blue)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  OutlinedButton(
+                    onPressed: () => setState(() => _personalInfoSubPage = null),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF1A73E8),
+                      side: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF5F6368)
+                            : const Color(0xFFDADCE0),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: const Text(
+                      'Cancel',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  FilledButton(
+                    onPressed: isSaving ? null : onSave,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF1A73E8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 12,
+                      ),
+                    ),
+                    child: isSaving
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            'Save',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // 1. NAME SUB-PAGE
+  Widget _buildNameSubPage(AccountModel account, bool isDark) {
+    return _buildSubPageCard(
+      isDark: isDark,
+      title: 'Name',
+      subtitle: 'Changes to your name will be reflected across your BNX Account.',
+      isSaving: _isSavingSubPage,
+      onSave: () => _saveName(account),
+      children: [
+        _buildFieldLabel('First name', isDark),
+        TextField(
+          controller: _editFirstNameController,
+          textInputAction: TextInputAction.next,
+          style: TextStyle(
+            fontSize: 15,
+            color: isDark ? Colors.white : const Color(0xFF202124),
+          ),
+          decoration: _buildSubPageInputDecoration(
+            isDark: isDark,
+          ),
+        ),
+        const SizedBox(height: 16),
+        _buildFieldLabel('Last name', isDark),
+        TextField(
+          controller: _editLastNameController,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _saveName(account),
+          style: TextStyle(
+            fontSize: 15,
+            color: isDark ? Colors.white : const Color(0xFF202124),
+          ),
+          decoration: _buildSubPageInputDecoration(
+            isDark: isDark,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // 2. NICKNAME SUB-PAGE
+  Widget _buildNicknameSubPage(AccountModel account, bool isDark) {
+    return _buildSubPageCard(
+      isDark: isDark,
+      title: 'Nickname',
+      subtitle: 'Your nickname can be seen by people when you communicate with them.',
+      isSaving: _isSavingSubPage,
+      onSave: () => _saveNickname(account),
+      children: [
+        _buildFieldLabel('Nickname', isDark),
+        TextField(
+          controller: _editNicknameController,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _saveNickname(account),
+          style: TextStyle(
+            fontSize: 15,
+            color: isDark ? Colors.white : const Color(0xFF202124),
+          ),
+          decoration: _buildSubPageInputDecoration(
+            isDark: isDark,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // 3. DISPLAY NAME SUB-PAGE (Image 2)
+  Widget _buildDisplayNameSubPage(AccountModel account, bool isDark) {
+    return _buildSubPageCard(
+      isDark: isDark,
+      title: 'Display Name',
+      subtitle: 'Choose how you want your name to appear in profiles and emails.',
+      isSaving: _isSavingSubPage,
+      onSave: () => _saveDisplayName(account),
+      children: [
+        _buildFieldLabel('Display Name', isDark),
+        TextField(
+          controller: _editDisplayNameController,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _saveDisplayName(account),
+          style: TextStyle(
+            fontSize: 15,
+            color: isDark ? Colors.white : const Color(0xFF202124),
+          ),
+          decoration: _buildSubPageInputDecoration(
+            isDark: isDark,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // 4. BIRTHDAY SUB-PAGE
+  Widget _buildBirthdaySubPage(AccountModel account, bool isDark) {
+    final selectedDate = _editBirthday ?? account.dob ?? _dob;
+    final dateDisplay = selectedDate != null
+        ? '${selectedDate.day.toString().padLeft(2, '0')}/${selectedDate.month.toString().padLeft(2, '0')}/${selectedDate.year}'
+        : 'Select birthday';
+
+    return _buildSubPageCard(
+      isDark: isDark,
+      title: 'Birthday',
+      subtitle: 'Your birthday may be used for account security and personalization.',
+      isSaving: _isSavingSubPage,
+      onSave: () => _saveBirthday(account),
+      children: [
+        _buildFieldLabel('Birthday', isDark),
+        InkWell(
+          onTap: () async {
+            final initialDate = selectedDate ?? DateTime(2000, 1, 1);
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: initialDate,
+              firstDate: DateTime(1900),
+              lastDate: DateTime.now(),
+            );
+            if (picked != null) {
+              setState(() => _editBirthday = picked);
+            }
+          },
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: isDark ? const Color(0xFF5F6368) : const Color(0xFFDADCE0),
+              ),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  dateDisplay,
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: isDark ? Colors.white : const Color(0xFF202124),
+                  ),
+                ),
+                Icon(
+                  Icons.calendar_today_outlined,
+                  size: 20,
+                  color: isDark ? Colors.white70 : const Color(0xFF5F6368),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // 5. GENDER SUB-PAGE (Image 3)
+  Widget _buildGenderSubPage(AccountModel account, bool isDark) {
+    const genderOptions = [
+      'Rather not say',
+      'Male',
+      'Female',
+      'Non-binary',
+      'Custom',
+    ];
+    final currentVal = genderOptions.contains(_editGender)
+        ? _editGender
+        : 'Rather not say';
+
+    return _buildSubPageCard(
+      isDark: isDark,
+      title: 'Gender',
+      subtitle: 'Select your gender identity details below.',
+      isSaving: _isSavingSubPage,
+      onSave: () => _saveGender(account),
+      children: [
+        _buildFieldLabel('Gender', isDark),
+        DropdownButtonFormField<String>(
+          initialValue: currentVal,
+          dropdownColor: isDark ? const Color(0xFF24272B) : Colors.white,
+          style: TextStyle(
+            fontSize: 15,
+            color: isDark ? Colors.white : const Color(0xFF202124),
+          ),
+          decoration: _buildSubPageInputDecoration(
+            isDark: isDark,
+          ),
+          items: genderOptions.map((g) {
+            return DropdownMenuItem<String>(
+              value: g,
+              child: Text(g),
+            );
+          }).toList(),
+          onChanged: (val) {
+            if (val != null) {
+              setState(() => _editGender = val);
+            }
+          },
+        ),
+      ],
+    );
+  }
+
+  // 6. RECOVERY EMAIL SUB-PAGE (Image 4)
+  Widget _buildRecoveryEmailSubPage(AccountModel account, bool isDark) {
+    return _buildSubPageCard(
+      isDark: isDark,
+      title: 'Recovery Email',
+      subtitle:
+          'An email address where BNX can contact you if there\'s unusual activity in your account or if you get locked out.',
+      isSaving: _isSavingSubPage,
+      onSave: () => _saveRecoveryEmail(account),
+      children: [
+        _buildFieldLabel('Recovery Email', isDark),
+        TextField(
+          controller: _editRecoveryEmailController,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _saveRecoveryEmail(account),
+          style: TextStyle(
+            fontSize: 15,
+            color: isDark ? Colors.white : const Color(0xFF202124),
+          ),
+          decoration: _buildSubPageInputDecoration(
+            isDark: isDark,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // 7. PHONE NUMBER SUB-PAGE
+  Widget _buildPhoneSubPage(AccountModel account, bool isDark) {
+    return _buildSubPageCard(
+      isDark: isDark,
+      title: 'Phone Number',
+      subtitle:
+          'A phone number used to help you access your account and verify your identity.',
+      isSaving: _isSavingSubPage,
+      onSave: () => _savePhone(account),
+      children: [
+        _buildFieldLabel('Phone number', isDark),
+        TextField(
+          controller: _editPhoneController,
+          keyboardType: TextInputType.phone,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _savePhone(account),
+          style: TextStyle(
+            fontSize: 15,
+            color: isDark ? Colors.white : const Color(0xFF202124),
+          ),
+          decoration: _buildSubPageInputDecoration(
+            isDark: isDark,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // 8. HOME ADDRESS SUB-PAGE
+  Widget _buildHomeAddressSubPage(AccountModel account, bool isDark) {
+    return _buildSubPageCard(
+      isDark: isDark,
+      title: 'Home Address',
+      subtitle: 'Your physical home address for billing and shipping.',
+      isSaving: _isSavingSubPage,
+      onSave: () => _saveHomeAddress(account),
+      children: [
+        _buildFieldLabel('Home address', isDark),
+        TextField(
+          controller: _editHomeAddressController,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _saveHomeAddress(account),
+          style: TextStyle(
+            fontSize: 15,
+            color: isDark ? Colors.white : const Color(0xFF202124),
+          ),
+          decoration: _buildSubPageInputDecoration(
+            isDark: isDark,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // 9. WORK ADDRESS SUB-PAGE
+  Widget _buildWorkAddressSubPage(AccountModel account, bool isDark) {
+    return _buildSubPageCard(
+      isDark: isDark,
+      title: 'Work Address',
+      subtitle: 'Your work or office address for business communications.',
+      isSaving: _isSavingSubPage,
+      onSave: () => _saveWorkAddress(account),
+      children: [
+        _buildFieldLabel('Work address', isDark),
+        TextField(
+          controller: _editWorkAddressController,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _saveWorkAddress(account),
+          style: TextStyle(
+            fontSize: 15,
+            color: isDark ? Colors.white : const Color(0xFF202124),
+          ),
+          decoration: _buildSubPageInputDecoration(
+            isDark: isDark,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // 10. OCCUPATION SUB-PAGE (Image 5)
+  Widget _buildOccupationSubPage(AccountModel account, bool isDark) {
+    return _buildSubPageCard(
+      isDark: isDark,
+      title: 'Occupation',
+      subtitle: 'Your current role, job title, or profession.',
+      isSaving: _isSavingSubPage,
+      onSave: () => _saveOccupation(account),
+      children: [
+        _buildFieldLabel('Occupation', isDark),
+        TextField(
+          controller: _editOccupationController,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _saveOccupation(account),
+          style: TextStyle(
+            fontSize: 15,
+            color: isDark ? Colors.white : const Color(0xFF202124),
+          ),
+          decoration: _buildSubPageInputDecoration(
+            isDark: isDark,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // 11. BIO SUB-PAGE (Image 6)
+  Widget _buildBioSubPage(AccountModel account, bool isDark) {
+    return _buildSubPageCard(
+      isDark: isDark,
+      title: 'Bio',
+      subtitle: 'Write a short introduction or description about yourself.',
+      isSaving: _isSavingSubPage,
+      onSave: () => _saveBio(account),
+      children: [
+        _buildFieldLabel('Bio', isDark),
+        TextField(
+          controller: _editBioController,
+          minLines: 4,
+          maxLines: 6,
+          textInputAction: TextInputAction.newline,
+          style: TextStyle(
+            fontSize: 15,
+            color: isDark ? Colors.white : const Color(0xFF202124),
+          ),
+          decoration: _buildSubPageInputDecoration(
+            isDark: isDark,
+            hintText: 'Tell us about yourself...',
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // SAVE METHODS (Preserves existing API contract 100%)
+  // ═══════════════════════════════════════════════════════════════════════════
+  Future<void> _saveName(AccountModel account) async {
+    final first = _editFirstNameController.text.trim();
+    final last = _editLastNameController.text.trim();
+    final newName = '$first $last'.trim();
+    if (newName.isNotEmpty) {
+      setState(() => _isSavingSubPage = true);
+      try {
+        await UserRepository.updateProfile({
+          'firstName': first,
+          'lastName': last,
+          'name': newName,
+          'fullName': newName,
+        }, email: account.email);
+        await ref
+            .read(accountsProvider.notifier)
+            .updateAccountFields(account.id, name: newName);
+      } catch (_) {}
+      if (mounted) {
+        setState(() {
+          _isSavingSubPage = false;
+          _personalInfoSubPage = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _saveNickname(AccountModel account) async {
+    final val = _editNicknameController.text.trim();
+    final active = ref.read(activeAccountProvider);
+    final targetAccount = account.email.isNotEmpty ? account : active;
+    final targetEmail = targetAccount.email.isNotEmpty ? targetAccount.email : active.email;
+    final targetId = targetAccount.id.isNotEmpty ? targetAccount.id : targetEmail;
+    setState(() => _isSavingSubPage = true);
+    try {
+      await UserRepository.updateProfile({
+        'nickname': val,
+      }, email: targetEmail);
+      await ref
+          .read(accountsProvider.notifier)
+          .updateAccountFields(targetId, nickname: val.isEmpty ? null : val);
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _nickname = val.isEmpty ? 'Not set' : val;
+        _isSavingSubPage = false;
+        _personalInfoSubPage = null;
+      });
+    }
+  }
+
+  Future<void> _saveDisplayName(AccountModel account) async {
+    final val = _editDisplayNameController.text.trim();
+    final active = ref.read(activeAccountProvider);
+    final targetAccount = account.email.isNotEmpty ? account : active;
+    final targetEmail = targetAccount.email.isNotEmpty ? targetAccount.email : active.email;
+    final targetId = targetAccount.id.isNotEmpty ? targetAccount.id : targetEmail;
+    setState(() => _isSavingSubPage = true);
+    try {
+      await UserRepository.updateProfile({
+        'displayName': val,
+      }, email: targetEmail);
+      await ref
+          .read(accountsProvider.notifier)
+          .updateAccountFields(targetId, displayName: val.isEmpty ? null : val);
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _displayName = val.isEmpty ? 'Not set' : val;
+        _isSavingSubPage = false;
+        _personalInfoSubPage = null;
+      });
+    }
+  }
+
+  Future<void> _saveBirthday(AccountModel account) async {
+    if (_editBirthday != null) {
+      setState(() => _isSavingSubPage = true);
+      try {
+        await UserRepository.updateProfile({
+          'dob': _editBirthday!.toIso8601String(),
+          'birthday': _editBirthday!.toIso8601String(),
+        }, email: account.email);
+        await ref
+            .read(accountsProvider.notifier)
+            .updateAccountFields(account.id, dob: _editBirthday);
+      } catch (_) {}
+      if (mounted) {
+        setState(() {
+          _dob = _editBirthday;
+          _isSavingSubPage = false;
+          _personalInfoSubPage = null;
+        });
+      }
+    } else {
+      setState(() => _personalInfoSubPage = null);
+    }
+  }
+
+  Future<void> _saveGender(AccountModel account) async {
+    final active = ref.read(activeAccountProvider);
+    final targetAccount = account.email.isNotEmpty ? account : active;
+    final targetEmail = targetAccount.email.isNotEmpty ? targetAccount.email : active.email;
+    final targetId = targetAccount.id.isNotEmpty ? targetAccount.id : targetEmail;
+    setState(() => _isSavingSubPage = true);
+    try {
+      await UserRepository.updateProfile({
+        'gender': _editGender,
+      }, email: targetEmail);
+      await ref
+          .read(accountsProvider.notifier)
+          .updateAccountFields(targetId, gender: _editGender);
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _gender = _editGender;
+        _isSavingSubPage = false;
+        _personalInfoSubPage = null;
+      });
+    }
+  }
+
+  Future<void> _saveRecoveryEmail(AccountModel account) async {
+    final newEmail = _editRecoveryEmailController.text.trim();
+    setState(() => _isSavingSubPage = true);
+    try {
+      await UserRepository.updateRecovery(
+        newEmail,
+        _phone ?? account.phone ?? '',
+        email: account.email,
+      );
+      await UserRepository.updateProfile({
+        'recoveryEmail': newEmail,
+      }, email: account.email);
+      await ref
+          .read(accountsProvider.notifier)
+          .updateAccountFields(account.id, recoveryEmail: newEmail);
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _recoveryEmail = newEmail;
+        _isSavingSubPage = false;
+        _personalInfoSubPage = null;
+      });
+    }
+  }
+
+  Future<void> _savePhone(AccountModel account) async {
+    final newPhone = _editPhoneController.text.trim();
+    setState(() => _isSavingSubPage = true);
+    try {
+      await UserRepository.updateRecovery(
+        _recoveryEmail ?? account.recoveryEmail ?? '',
+        newPhone,
+        email: account.email,
+      );
+      await UserRepository.updateProfile({
+        'phoneNumber': newPhone,
+        'phone': newPhone,
+      }, email: account.email);
+      await ref
+          .read(accountsProvider.notifier)
+          .updateAccountFields(account.id, phone: newPhone);
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _phone = newPhone;
+        _isSavingSubPage = false;
+        _personalInfoSubPage = null;
+      });
+    }
+  }
+
+  Future<void> _saveHomeAddress(AccountModel account) async {
+    final val = _editHomeAddressController.text.trim();
+    final active = ref.read(activeAccountProvider);
+    final targetAccount = account.email.isNotEmpty ? account : active;
+    final targetEmail = targetAccount.email.isNotEmpty ? targetAccount.email : active.email;
+    final targetId = targetAccount.id.isNotEmpty ? targetAccount.id : targetEmail;
+    setState(() => _isSavingSubPage = true);
+    try {
+      await UserRepository.updateProfile({
+        'homeAddress': val,
+      }, email: targetEmail);
+      await ref.read(accountsProvider.notifier).updateAccountFields(
+            targetId,
+            homeAddress: val.isEmpty ? null : val,
+          );
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _homeAddress = val.isEmpty ? 'None added' : val;
+        _isSavingSubPage = false;
+        _personalInfoSubPage = null;
+      });
+    }
+  }
+
+  Future<void> _saveWorkAddress(AccountModel account) async {
+    final val = _editWorkAddressController.text.trim();
+    final active = ref.read(activeAccountProvider);
+    final targetAccount = account.email.isNotEmpty ? account : active;
+    final targetEmail = targetAccount.email.isNotEmpty ? targetAccount.email : active.email;
+    final targetId = targetAccount.id.isNotEmpty ? targetAccount.id : targetEmail;
+    setState(() => _isSavingSubPage = true);
+    try {
+      await UserRepository.updateProfile({
+        'workAddress': val,
+      }, email: targetEmail);
+      await ref.read(accountsProvider.notifier).updateAccountFields(
+            targetId,
+            workAddress: val.isEmpty ? null : val,
+          );
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _workAddress = val.isEmpty ? 'None added' : val;
+        _isSavingSubPage = false;
+        _personalInfoSubPage = null;
+      });
+    }
+  }
+
+  Future<void> _saveOccupation(AccountModel account) async {
+    final val = _editOccupationController.text.trim();
+    final active = ref.read(activeAccountProvider);
+    final targetAccount = account.email.isNotEmpty ? account : active;
+    final targetEmail = targetAccount.email.isNotEmpty ? targetAccount.email : active.email;
+    final targetId = targetAccount.id.isNotEmpty ? targetAccount.id : targetEmail;
+    setState(() => _isSavingSubPage = true);
+    try {
+      await UserRepository.updateProfile({
+        'occupation': val,
+      }, email: targetEmail);
+      await ref
+          .read(accountsProvider.notifier)
+          .updateAccountFields(targetId, occupation: val.isEmpty ? null : val);
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _occupation = val.isEmpty ? 'None added' : val;
+        _isSavingSubPage = false;
+        _personalInfoSubPage = null;
+      });
+    }
+  }
+
+  Future<void> _saveBio(AccountModel account) async {
+    final val = _editBioController.text.trim();
+    final active = ref.read(activeAccountProvider);
+    final targetAccount = account.email.isNotEmpty ? account : active;
+    final targetEmail = targetAccount.email.isNotEmpty ? targetAccount.email : active.email;
+    final targetId = targetAccount.id.isNotEmpty ? targetAccount.id : targetEmail;
+    setState(() => _isSavingSubPage = true);
+    try {
+      await UserRepository.updateProfile({
+        'bio': val,
+      }, email: targetEmail);
+      await ref
+          .read(accountsProvider.notifier)
+          .updateAccountFields(targetId, bio: val.isEmpty ? null : val);
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _bio = val.isEmpty
+            ? 'Write a brief description about yourself'
+            : val;
+        _isSavingSubPage = false;
+        _personalInfoSubPage = null;
+      });
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // OPENER METHODS (Sets field controllers and navigates to sub-page)
   // ═══════════════════════════════════════════════════════════════════════════
   void _editFullName(AccountModel account) {
-    final controller = TextEditingController(text: account.name);
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        Future<void> submit() async {
-          final newName = controller.text.trim();
-          if (newName.isNotEmpty) {
-            Navigator.pop(ctx);
-            final parts = newName.split(' ');
-            final first = parts.first;
-            final last = parts.length > 1 ? parts.sublist(1).join(' ') : '';
-            await UserRepository.updateProfile({
-              'firstName': first,
-              'lastName': last,
-              'name': newName,
-              'fullName': newName,
-            }, email: account.email);
-            await ref
-                .read(accountsProvider.notifier)
-                .updateAccountFields(account.id, name: newName);
-          }
-        }
-
-        return AlertDialog(
-          title: const Text('Update Full Name'),
-          content: TextField(
-            controller: controller,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => submit(),
-            decoration: const InputDecoration(
-              labelText: 'Full Name',
-              border: OutlineInputBorder(),
-            ),
-            autofocus: true,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: submit,
-              child: const Text('Save'),
-            ),
-          ],
-        );
-      },
-    );
+    final displayName = (_displayName != 'Not set' && _displayName.isNotEmpty)
+        ? _displayName
+        : (account.name.isNotEmpty
+            ? account.name
+            : (account.displayName ?? ''));
+    final parts = displayName.split(' ');
+    final first = parts.isNotEmpty ? parts.first : '';
+    final last = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+    _editFirstNameController.text = first;
+    _editLastNameController.text = last;
+    setState(() {
+      _personalInfoSubPage = 'name';
+    });
   }
 
   void _editNickname([AccountModel? account]) {
     final active = ref.read(activeAccountProvider);
     final targetAccount = account ?? active;
-    final targetEmail = targetAccount.email.isNotEmpty ? targetAccount.email : active.email;
-    final targetId = targetAccount.id.isNotEmpty ? targetAccount.id : targetEmail;
     final currentVal = (targetAccount.nickname != null && targetAccount.nickname!.isNotEmpty)
         ? targetAccount.nickname!
         : (_nickname == 'Not set' ? '' : _nickname);
-    final controller = TextEditingController(text: currentVal);
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        Future<void> submit() async {
-          final val = controller.text.trim();
-          setState(() {
-            _nickname = val.isEmpty ? 'Not set' : val;
-          });
-          Navigator.pop(ctx);
-          await UserRepository.updateProfile({
-            'nickname': val,
-          }, email: targetEmail);
-          await ref
-              .read(accountsProvider.notifier)
-              .updateAccountFields(targetId, nickname: val.isEmpty ? null : val);
-        }
-
-        return AlertDialog(
-          title: const Text('Update Nickname'),
-          content: TextField(
-            controller: controller,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => submit(),
-            decoration: const InputDecoration(
-              labelText: 'Nickname',
-              border: OutlineInputBorder(),
-            ),
-            autofocus: true,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: submit,
-              child: const Text('Save'),
-            ),
-          ],
-        );
-      },
-    );
+    _editNicknameController.text = currentVal;
+    setState(() {
+      _personalInfoSubPage = 'nickname';
+    });
   }
 
   void _editDisplayName([AccountModel? account]) {
     final active = ref.read(activeAccountProvider);
     final targetAccount = account ?? active;
-    final targetEmail = targetAccount.email.isNotEmpty ? targetAccount.email : active.email;
-    final targetId = targetAccount.id.isNotEmpty ? targetAccount.id : targetEmail;
     final currentVal = (targetAccount.displayName != null && targetAccount.displayName!.isNotEmpty)
         ? targetAccount.displayName!
         : (_displayName == 'Not set' ? '' : _displayName);
-    final controller = TextEditingController(text: currentVal);
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        Future<void> submit() async {
-          final val = controller.text.trim();
-          setState(() {
-            _displayName = val.isEmpty ? 'Not set' : val;
-          });
-          Navigator.pop(ctx);
-          await UserRepository.updateProfile({
-            'displayName': val,
-          }, email: targetEmail);
-          await ref
-              .read(accountsProvider.notifier)
-              .updateAccountFields(targetId, displayName: val.isEmpty ? null : val);
-        }
-
-        return AlertDialog(
-          title: const Text('Update Display Name'),
-          content: TextField(
-            controller: controller,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => submit(),
-            decoration: const InputDecoration(
-              labelText: 'Display Name',
-              border: OutlineInputBorder(),
-            ),
-            autofocus: true,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: submit,
-              child: const Text('Save'),
-            ),
-          ],
-        );
-      },
-    );
+    _editDisplayNameController.text = currentVal;
+    setState(() {
+      _personalInfoSubPage = 'display_name';
+    });
   }
 
-  void _selectBirthday(AccountModel account) async {
-    final initialDate = account.dob ?? DateTime(2000, 1, 1);
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initialDate,
-      firstDate: DateTime(1900),
-      lastDate: DateTime.now(),
-    );
-    if (picked != null) {
-      await UserRepository.updateProfile({
-        'dob': picked.toIso8601String(),
-        'birthday': picked.toIso8601String(),
-      }, email: account.email);
-      await ref
-          .read(accountsProvider.notifier)
-          .updateAccountFields(account.id, dob: picked);
-    }
+  void _selectBirthday(AccountModel account) {
+    setState(() {
+      _editBirthday = account.dob ?? _dob;
+      _personalInfoSubPage = 'birthday';
+    });
   }
 
   void _selectGender([AccountModel? account]) {
     final active = ref.read(activeAccountProvider);
     final targetAccount = account ?? active;
-    final targetEmail = targetAccount.email.isNotEmpty ? targetAccount.email : active.email;
-    final targetId = targetAccount.id.isNotEmpty ? targetAccount.id : targetEmail;
-    showDialog(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('Select Gender'),
-        children: [
-          for (final g in ['Female', 'Male', 'Non-binary', 'Rather not say'])
-            SimpleDialogOption(
-              onPressed: () async {
-                setState(() => _gender = g);
-                Navigator.pop(ctx);
-                await UserRepository.updateProfile({
-                  'gender': g,
-                }, email: targetEmail);
-                await ref
-                    .read(accountsProvider.notifier)
-                    .updateAccountFields(targetId, gender: g);
-              },
-              child: Text(g),
-            ),
-        ],
-      ),
-    );
+    final g = (targetAccount.gender != null && targetAccount.gender!.isNotEmpty)
+        ? targetAccount.gender!
+        : (_gender == 'Rather not say' ? 'Rather not say' : _gender);
+    setState(() {
+      _editGender = [
+        'Rather not say',
+        'Male',
+        'Female',
+        'Non-binary',
+        'Custom',
+      ].contains(g)
+          ? g
+          : 'Rather not say';
+      _personalInfoSubPage = 'gender';
+    });
   }
 
   void _editRecoveryEmail(AccountModel account) {
-    final controller = TextEditingController(
-      text: _recoveryEmail ?? account.recoveryEmail ?? '',
-    );
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        Future<void> submit() async {
-          final newEmail = controller.text.trim();
-          Navigator.pop(ctx);
-          setState(() => _recoveryEmail = newEmail);
-          await UserRepository.updateRecovery(
-            newEmail,
-            _phone ?? account.phone ?? '',
-            email: account.email,
-          );
-          await UserRepository.updateProfile({
-            'recoveryEmail': newEmail,
-          }, email: account.email);
-          await ref
-              .read(accountsProvider.notifier)
-              .updateAccountFields(account.id, recoveryEmail: newEmail);
-        }
-
-        return AlertDialog(
-          title: const Text('Update Recovery Email'),
-          content: TextField(
-            controller: controller,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => submit(),
-            decoration: const InputDecoration(
-              labelText: 'Recovery Email',
-              border: OutlineInputBorder(),
-            ),
-            keyboardType: TextInputType.emailAddress,
-            autofocus: true,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: submit,
-              child: const Text('Save'),
-            ),
-          ],
-        );
-      },
-    );
+    _editRecoveryEmailController.text = (_recoveryEmail != null && _recoveryEmail != 'None added')
+        ? _recoveryEmail!
+        : (account.recoveryEmail ?? '');
+    setState(() {
+      _personalInfoSubPage = 'recovery_email';
+    });
   }
 
   void _editPhone(AccountModel account) {
-    final controller = TextEditingController(
-      text: _phone ?? account.phone ?? '',
-    );
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        Future<void> submit() async {
-          final newPhone = controller.text.trim();
-          Navigator.pop(ctx);
-          setState(() => _phone = newPhone);
-          await UserRepository.updateRecovery(
-            _recoveryEmail ?? account.recoveryEmail ?? '',
-            newPhone,
-            email: account.email,
-          );
-          await UserRepository.updateProfile({
-            'phoneNumber': newPhone,
-            'phone': newPhone,
-          }, email: account.email);
-          await ref
-              .read(accountsProvider.notifier)
-              .updateAccountFields(account.id, phone: newPhone);
-        }
-
-        return AlertDialog(
-          title: const Text('Update Phone Number'),
-          content: TextField(
-            controller: controller,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => submit(),
-            decoration: const InputDecoration(
-              labelText: 'Phone Number',
-              border: OutlineInputBorder(),
-            ),
-            keyboardType: TextInputType.phone,
-            autofocus: true,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: submit,
-              child: const Text('Save'),
-            ),
-          ],
-        );
-      },
-    );
+    _editPhoneController.text = (_phone != null && _phone != 'None added')
+        ? _phone!
+        : (account.phone ?? '');
+    setState(() {
+      _personalInfoSubPage = 'phone';
+    });
   }
 
   void _editAddress(bool isHome, [AccountModel? account]) {
     final active = ref.read(activeAccountProvider);
     final targetAccount = account ?? active;
-    final targetEmail = targetAccount.email.isNotEmpty ? targetAccount.email : active.email;
-    final targetId = targetAccount.id.isNotEmpty ? targetAccount.id : targetEmail;
-    final currentVal = isHome
-        ? (targetAccount.homeAddress ?? (_homeAddress == 'None added' ? '' : _homeAddress))
-        : (targetAccount.workAddress ?? (_workAddress == 'None added' ? '' : _workAddress));
-    final controller = TextEditingController(text: currentVal);
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        Future<void> submit() async {
-          final val = controller.text.trim();
-          setState(() {
-            if (isHome) {
-              _homeAddress = val.isEmpty ? 'None added' : val;
-            } else {
-              _workAddress = val.isEmpty ? 'None added' : val;
-            }
-          });
-          Navigator.pop(ctx);
-          await UserRepository.updateProfile({
-            isHome ? 'homeAddress' : 'workAddress': val,
-          }, email: targetEmail);
-          await ref.read(accountsProvider.notifier).updateAccountFields(
-                targetId,
-                homeAddress: isHome ? (val.isEmpty ? null : val) : null,
-                workAddress: !isHome ? (val.isEmpty ? null : val) : null,
-              );
-        }
-
-        return AlertDialog(
-          title: Text(isHome ? 'Update Home Address' : 'Update Work Address'),
-          content: TextField(
-            controller: controller,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => submit(),
-            decoration: InputDecoration(
-              labelText: isHome ? 'Home Address' : 'Work Address',
-              border: const OutlineInputBorder(),
-            ),
-            autofocus: true,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: submit,
-              child: const Text('Save'),
-            ),
-          ],
-        );
-      },
-    );
+    if (isHome) {
+      final currentVal = (targetAccount.homeAddress ?? (_homeAddress == 'None added' ? '' : _homeAddress));
+      _editHomeAddressController.text = currentVal;
+      setState(() {
+        _personalInfoSubPage = 'home_address';
+      });
+    } else {
+      final currentVal = (targetAccount.workAddress ?? (_workAddress == 'None added' ? '' : _workAddress));
+      _editWorkAddressController.text = currentVal;
+      setState(() {
+        _personalInfoSubPage = 'work_address';
+      });
+    }
   }
 
   void _editOccupation([AccountModel? account]) {
     final active = ref.read(activeAccountProvider);
     final targetAccount = account ?? active;
-    final targetEmail = targetAccount.email.isNotEmpty ? targetAccount.email : active.email;
-    final targetId = targetAccount.id.isNotEmpty ? targetAccount.id : targetEmail;
     final currentVal = (targetAccount.occupation != null && targetAccount.occupation!.isNotEmpty)
         ? targetAccount.occupation!
         : (_occupation == 'None added' ? '' : _occupation);
-    final controller = TextEditingController(text: currentVal);
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        Future<void> submit() async {
-          final val = controller.text.trim();
-          setState(() {
-            _occupation = val.isEmpty ? 'None added' : val;
-          });
-          Navigator.pop(ctx);
-          await UserRepository.updateProfile({
-            'occupation': val,
-          }, email: targetEmail);
-          await ref
-              .read(accountsProvider.notifier)
-              .updateAccountFields(targetId, occupation: val.isEmpty ? null : val);
-        }
-
-        return AlertDialog(
-          title: const Text('Update Occupation'),
-          content: TextField(
-            controller: controller,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => submit(),
-            decoration: const InputDecoration(
-              labelText: 'Occupation',
-              border: OutlineInputBorder(),
-            ),
-            autofocus: true,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: submit,
-              child: const Text('Save'),
-            ),
-          ],
-        );
-      },
-    );
+    _editOccupationController.text = currentVal;
+    setState(() {
+      _personalInfoSubPage = 'occupation';
+    });
   }
 
   void _editBio([AccountModel? account]) {
     final active = ref.read(activeAccountProvider);
     final targetAccount = account ?? active;
-    final targetEmail = targetAccount.email.isNotEmpty ? targetAccount.email : active.email;
-    final targetId = targetAccount.id.isNotEmpty ? targetAccount.id : targetEmail;
     final currentVal = (targetAccount.bio != null && targetAccount.bio!.isNotEmpty)
         ? targetAccount.bio!
         : (_bio == 'Write a brief description about yourself' ? '' : _bio);
-    final controller = TextEditingController(text: currentVal);
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        Future<void> submit() async {
-          final val = controller.text.trim();
-          setState(() {
-            _bio = val.isEmpty
-                ? 'Write a brief description about yourself'
-                : val;
-          });
-          Navigator.pop(ctx);
-          await UserRepository.updateProfile({
-            'bio': val,
-          }, email: targetEmail);
-          await ref
-              .read(accountsProvider.notifier)
-              .updateAccountFields(targetId, bio: val.isEmpty ? null : val);
-        }
-
-        return AlertDialog(
-          title: const Text('Update Bio'),
-          content: TextField(
-            controller: controller,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => submit(),
-            decoration: const InputDecoration(
-              labelText: 'Bio',
-              border: OutlineInputBorder(),
-            ),
-            maxLines: 3,
-            autofocus: true,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: submit,
-              child: const Text('Save'),
-            ),
-          ],
-        );
-      },
-    );
+    _editBioController.text = currentVal;
+    setState(() {
+      _personalInfoSubPage = 'bio';
+    });
   }
 
   Future<void> _handleSignOut() async {
@@ -6090,6 +6644,8 @@ class _SettingRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           hoverColor:
               isDark ? const Color(0xFF2E3238) : const Color(0xFFF8F9FA),
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
             child: Row(

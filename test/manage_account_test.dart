@@ -205,5 +205,86 @@ void main() {
       expect(submitted, isTrue);
       expect(find.text('Update Full Name'), findsNothing);
     });
+
+    testWidgets('Tapping NAME row navigates to Name sub-page and Cancel returns', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: ManageAccountScreen(initialTab: 1), // Personal info tab
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify on Personal info tab
+      expect(find.text('Basic info'), findsOneWidget);
+      expect(find.text('NAME'), findsOneWidget);
+
+      // Tap on NAME row
+      await tester.tap(find.text('NAME'));
+      await tester.pumpAndSettle();
+
+      // Should now show Name sub-page (Image 4)
+      expect(find.text('Changes to your name will be reflected across your BNX Account.'), findsOneWidget);
+      expect(find.text('First name'), findsOneWidget);
+      expect(find.text('Last name'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(find.text('Save'), findsOneWidget);
+
+      // Tap Cancel to return
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      // Back to Basic info
+      expect(find.text('Basic info'), findsOneWidget);
+      expect(find.text('First name'), findsNothing);
+    });
+
+    testWidgets('Tapping NICKNAME and DISPLAY NAME rows opens their sub-pages', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: ManageAccountScreen(initialTab: 1),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tap NICKNAME
+      await tester.tap(find.text('NICKNAME'));
+      await tester.pumpAndSettle();
+
+      // Should show Nickname sub-page (Image 5)
+      expect(find.text('Your nickname can be seen by people when you communicate with them.'), findsOneWidget);
+      expect(find.text('Nickname'), findsWidgets);
+
+      // Return via back arrow
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Basic info'), findsOneWidget);
+
+      // Tap DISPLAY NAME
+      await tester.tap(find.text('DISPLAY NAME'));
+      await tester.pumpAndSettle();
+
+      // Should show Display Name sub-page (Image 6)
+      expect(find.text('Choose how you want your name to appear in profiles and emails.'), findsOneWidget);
+      expect(find.text('Display Name'), findsWidgets);
+    });
   });
 }

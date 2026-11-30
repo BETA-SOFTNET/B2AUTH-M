@@ -455,34 +455,31 @@ class MacOsToolbar extends StatelessWidget {
                 ],
               ),
 
-              const Spacer(),
-
-              // 2. Center Pill-shaped Segmented Tab Bar (Always fully visible: Dashboard, Security, Settings)
-              Flexible(
-                flex: 10,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: MacOsTheme.pillBackground,
-                      borderRadius: BorderRadius.circular(MacOsTheme.radiusPill),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _buildTabPill(index: 0, label: 'Dashboard', horizontalPadding: tabHPadding),
-                        const SizedBox(width: 4),
-                        _buildTabPill(index: 1, label: 'Security', horizontalPadding: tabHPadding),
-                        const SizedBox(width: 4),
-                        _buildTabPill(index: 2, label: 'Settings', horizontalPadding: tabHPadding),
-                      ],
+              // 2. Center Pill-shaped Segmented Tab Bar (Centered like before, responsive)
+              Expanded(
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: MacOsTheme.pillBackground,
+                        borderRadius: BorderRadius.circular(MacOsTheme.radiusPill),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildTabPill(index: 0, label: 'Dashboard', horizontalPadding: tabHPadding),
+                          const SizedBox(width: 4),
+                          _buildTabPill(index: 1, label: 'Security', horizontalPadding: tabHPadding),
+                          const SizedBox(width: 4),
+                          _buildTabPill(index: 2, label: 'Settings', horizontalPadding: tabHPadding),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-
-              const Spacer(),
 
               // 3. User Avatar and Profile Pill Trigger matching Screenshot 1
               MouseRegion(

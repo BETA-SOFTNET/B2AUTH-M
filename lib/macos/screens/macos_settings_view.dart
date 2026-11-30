@@ -110,35 +110,36 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Header with Manage Account Action Button
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 16,
-                runSpacing: 12,
+              // 1. Header with Manage Account Action Button (Pushed to far right edge)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text(
-                        'Account Settings',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                          color: MacOsTheme.textPrimary,
-                          letterSpacing: -0.4,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: const [
+                        Text(
+                          'Account Settings',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            color: MacOsTheme.textPrimary,
+                            letterSpacing: -0.4,
+                          ),
                         ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        'Manage your recovery information and security preferences.',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: MacOsTheme.textTertiary,
+                        SizedBox(height: 4),
+                        Text(
+                          'Manage your recovery information and security preferences.',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: MacOsTheme.textTertiary,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 16),
                   OutlinedButton.icon(
                     onPressed: () {
                       final activeAcc = context.read<AccountProvider>().selectedAccount;
