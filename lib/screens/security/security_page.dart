@@ -1165,14 +1165,7 @@ class _SecurityPageState extends State<SecurityPage> {
       padding: const EdgeInsets.symmetric(vertical: 6.0),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(Icons.apps_rounded, color: AppColors.primary, size: 20),
-          ),
+          _buildThirdPartyAppIcon(appName, size: 36),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -1261,6 +1254,94 @@ class _SecurityPageState extends State<SecurityPage> {
       errorBuilder: (context, error, stackTrace) {
         return const Icon(Icons.qr_code_2, size: 130, color: AppColors.textPrimary);
       },
+    );
+  }
+
+  Widget _buildThirdPartyAppIcon(String appName, {double size = 36}) {
+    final lower = appName.toLowerCase().trim();
+
+    if (lower.contains('cliks business') || lower.contains('cliks_business')) {
+      return ClipOval(
+        child: Image.asset(
+          'assets/cliks_business_img.png',
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => _buildLetterAvatar('C', size: size, bg: const Color(0xFFDCFCE7), fg: const Color(0xFF16A34A)),
+        ),
+      );
+    }
+
+    if (lower.contains('bit tool') || lower.contains('bit_tool') || lower == 'bittool') {
+      return ClipOval(
+        child: Container(
+          width: size,
+          height: size,
+          color: Colors.white,
+          child: Image.asset(
+            'assets/bit_tool_logo.png',
+            width: size,
+            height: size,
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) => _buildLetterAvatar('B', size: size, bg: const Color(0xFFEFF6FF), fg: const Color(0xFF2563EB)),
+          ),
+        ),
+      );
+    }
+
+    if (lower.contains('cliks')) {
+      return ClipOval(
+        child: Image.asset(
+          'assets/cliks_logo.png',
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => _buildLetterAvatar('C', size: size, bg: const Color(0xFFDCFCE7), fg: const Color(0xFF16A34A)),
+        ),
+      );
+    }
+
+    if (lower.contains('bnx') || lower.contains('mail')) {
+      return ClipOval(
+        child: Image.asset(
+          'assets/bnx_mail_logo.png',
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => _buildLetterAvatar('M', size: size, bg: const Color(0xFFEFF6FF), fg: const Color(0xFF2563EB)),
+        ),
+      );
+    }
+
+    if (lower.contains('beta')) {
+      return _buildLetterAvatar('B', size: size, bg: const Color(0xFFEFF6FF), fg: const Color(0xFF2563EB));
+    }
+
+    if (lower.contains('account') || lower.contains('settings')) {
+      return _buildLetterAvatar('A', size: size, bg: const Color(0xFFEFF6FF), fg: const Color(0xFF2563EB));
+    }
+
+    final initial = appName.isNotEmpty ? appName[0].toUpperCase() : 'A';
+    return _buildLetterAvatar(initial, size: size, bg: const Color(0xFFEFF6FF), fg: const Color(0xFF2563EB));
+  }
+
+  Widget _buildLetterAvatar(String letter, {double size = 36, required Color bg, required Color fg}) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: bg,
+        shape: BoxShape.circle,
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        letter,
+        style: TextStyle(
+          fontSize: size * 0.44,
+          fontWeight: FontWeight.w700,
+          color: fg,
+        ),
+      ),
     );
   }
 }
