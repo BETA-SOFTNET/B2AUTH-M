@@ -99,98 +99,106 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 36),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 1. Header with Manage Account Action Button
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double maxWidth = constraints.maxWidth;
+        final double hPadding = maxWidth < 650 ? 16.0 : (maxWidth < 950 ? 28.0 : 48.0);
+        final double vPadding = maxWidth < 650 ? 20.0 : 36.0;
+
+        return SingleChildScrollView(
+          padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: vPadding),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
-                    Text(
-                      'Account Settings',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                        color: MacOsTheme.textPrimary,
-                        letterSpacing: -0.4,
+              // 1. Header with Manage Account Action Button
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 16,
+                runSpacing: 12,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      Text(
+                        'Account Settings',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                          color: MacOsTheme.textPrimary,
+                          letterSpacing: -0.4,
+                        ),
                       ),
-                    ),
-                    SizedBox(height: 4),
-                    Text(
-                      'Manage your recovery information and security preferences.',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: MacOsTheme.textTertiary,
+                      SizedBox(height: 4),
+                      Text(
+                        'Manage your recovery information and security preferences.',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: MacOsTheme.textTertiary,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              OutlinedButton.icon(
-                onPressed: () {
-                  final activeAcc = context.read<AccountProvider>().selectedAccount;
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => ManageAccountScreen(
-                        initialTab: 0,
-                        accountEmail: activeAcc?.email,
-                      ),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.manage_accounts_outlined, size: 16),
-                label: const Text('Manage Account'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF195BAC),
-                  side: const BorderSide(color: Color(0xFF195BAC), width: 1.2),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    ],
                   ),
-                ),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      final activeAcc = context.read<AccountProvider>().selectedAccount;
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => ManageAccountScreen(
+                            initialTab: 0,
+                            accountEmail: activeAcc?.email,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.manage_accounts_outlined, size: 16),
+                    label: const Text('Manage Account'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF195BAC),
+                      side: const BorderSide(color: Color(0xFF195BAC), width: 1.2),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 28),
+
+              // 2. Main Content Grid (Two Cards side by side or stacked)
+              LayoutBuilder(
+                builder: (context, cardConstraints) {
+                  final bool isWide = cardConstraints.maxWidth >= 760;
+
+                  if (isWide) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _buildRecoveryCard(user),
+                        ),
+                        const SizedBox(width: 24),
+                        Expanded(
+                          child: _buildPreferencesCard(),
+                        ),
+                      ],
+                    );
+                  } else {
+                    return Column(
+                      children: [
+                        _buildRecoveryCard(user),
+                        const SizedBox(height: 24),
+                        _buildPreferencesCard(),
+                      ],
+                    );
+                  }
+                },
               ),
             ],
           ),
-          const SizedBox(height: 28),
-
-          // 2. Main Content Grid (Two Cards side by side)
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final bool isWide = constraints.maxWidth >= 760;
-
-              if (isWide) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _buildRecoveryCard(user),
-                    ),
-                    const SizedBox(width: 24),
-                    Expanded(
-                      child: _buildPreferencesCard(),
-                    ),
-                  ],
-                );
-              } else {
-                return Column(
-                  children: [
-                    _buildRecoveryCard(user),
-                    const SizedBox(height: 24),
-                    _buildPreferencesCard(),
-                  ],
-                );
-              }
-            },
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 

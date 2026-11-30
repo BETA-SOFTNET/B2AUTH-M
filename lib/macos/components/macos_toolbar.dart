@@ -395,120 +395,150 @@ class MacOsToolbar extends StatelessWidget {
         ? user!.avatarLetter
         : (userName.isNotEmpty ? userName[0].toUpperCase() : 'U');
 
-    return Container(
-      height: 64,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          bottom: BorderSide(color: MacOsTheme.border, width: 1.0),
-        ),
-      ),
-      child: Row(
-        children: [
-          // 1. Logo & Brand Name
-          Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double width = constraints.maxWidth;
+        final bool isCompact = width < 960;
+        final bool isNarrow = width < 820;
+        final bool isVeryNarrow = width < 640;
+        final double tabHPadding = width < 640
+            ? 8
+            : (width < 760
+                ? 10
+                : (width < 960 ? 14 : 20));
+
+        return Container(
+          height: 64,
+          padding: EdgeInsets.symmetric(horizontal: isNarrow ? 12 : (isCompact ? 16 : 24)),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(
+              bottom: BorderSide(color: MacOsTheme.border, width: 1.0),
+            ),
+          ),
+          child: Row(
             children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Image.asset(
-                  'assets/Auth_img.png',
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => const Icon(
-                    Icons.shield_outlined,
-                    color: MacOsTheme.textPrimary,
-                    size: 26,
+              // 1. Logo & Brand Name
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Image.asset(
+                      'assets/Auth_img.png',
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const Icon(
+                        Icons.shield_outlined,
+                        color: MacOsTheme.textPrimary,
+                        size: 26,
+                      ),
+                    ),
                   ),
-                ),
+                  if (!isVeryNarrow) ...[
+                    const SizedBox(width: 10),
+                    const Text(
+                      'B2Auth',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: MacOsTheme.textPrimary,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(width: 10),
-              const Text(
-                'B2Auth',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: MacOsTheme.textPrimary,
-                  letterSpacing: -0.3,
-                ),
-              ),
-            ],
-          ),
 
-          const Spacer(),
+              const Spacer(),
 
-          // 2. Center Pill-shaped Segmented Tab Bar
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: MacOsTheme.pillBackground,
-              borderRadius: BorderRadius.circular(MacOsTheme.radiusPill),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _buildTabPill(index: 0, label: 'Dashboard'),
-                const SizedBox(width: 4),
-                _buildTabPill(index: 1, label: 'Security'),
-                const SizedBox(width: 4),
-                _buildTabPill(index: 2, label: 'Settings'),
-              ],
-            ),
-          ),
-
-          const Spacer(),
-
-          // 3. User Avatar and Profile Pill Trigger matching Screenshot 1
-          MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              onTap: () => _showProfilePopup(context, user, userName, avatarLetter),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+              // 2. Center Pill-shaped Segmented Tab Bar
+              Container(
+                padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: const Color(0xFFCBD5E1), width: 1.0),
+                  color: MacOsTheme.pillBackground,
+                  borderRadius: BorderRadius.circular(MacOsTheme.radiusPill),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Top right profile avatar with real profile picture
-                    ProfileAvatar(
-                      letter: avatarLetter,
-                      imageUrl: user?.effectiveAvatarUrl ?? user?.avatarUrl,
-                      imagePath: user?.profileImagePath,
-                      size: 28,
-                      backgroundColor: const Color(0xFF6B46C1),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      userName,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF1E293B),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    const Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 18,
-                      color: Color(0xFF64748B),
-                    ),
+                    _buildTabPill(index: 0, label: 'Dashboard', horizontalPadding: tabHPadding),
+                    const SizedBox(width: 4),
+                    _buildTabPill(index: 1, label: 'Security', horizontalPadding: tabHPadding),
+                    const SizedBox(width: 4),
+                    _buildTabPill(index: 2, label: 'Settings', horizontalPadding: tabHPadding),
                   ],
                 ),
               ),
-            ),
+
+              const Spacer(),
+
+              // 3. User Avatar and Profile Pill Trigger matching Screenshot 1
+              MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  onTap: () => _showProfilePopup(context, user, userName, avatarLetter),
+                  child: Container(
+                    constraints: BoxConstraints(
+                      maxWidth: width < 640 ? 76 : (width < 760 ? 110 : (width < 960 ? 140 : 180)),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: const Color(0xFFCBD5E1), width: 1.0),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Top right profile avatar with real profile picture
+                        ProfileAvatar(
+                          letter: avatarLetter,
+                          imageUrl: user?.effectiveAvatarUrl ?? user?.avatarUrl,
+                          imagePath: user?.profileImagePath,
+                          size: 28,
+                          backgroundColor: const Color(0xFF6B46C1),
+                        ),
+                        if (width >= 640) ...[
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              userName,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF1E293B),
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(width: 6),
+                        const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 18,
+                          color: Color(0xFF64748B),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
-  Widget _buildTabPill({required int index, required String label}) {
+  Widget _buildTabPill({
+    required int index,
+    required String label,
+    double horizontalPadding = 20,
+  }) {
     final bool isSelected = activeIndex == index;
 
     return GestureDetector(
@@ -517,7 +547,7 @@ class MacOsToolbar extends StatelessWidget {
         cursor: SystemMouseCursors.click,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+          padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 6),
           decoration: BoxDecoration(
             color: isSelected ? Colors.white : Colors.transparent,
             borderRadius: BorderRadius.circular(MacOsTheme.radiusPill),

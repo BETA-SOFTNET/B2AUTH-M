@@ -62,12 +62,18 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
     final personalAccounts = accounts.where((a) => a.isPersonal).toList();
     final primaryAccounts = accounts.where((a) => a.isPrimary).toList();
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 36),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 1. Admin Section
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double maxWidth = constraints.maxWidth;
+        final double hPadding = maxWidth < 650 ? 16.0 : (maxWidth < 950 ? 28.0 : 48.0);
+        final double vPadding = maxWidth < 650 ? 20.0 : 36.0;
+
+        return SingleChildScrollView(
+          padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: vPadding),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 1. Admin Section
           const Text(
             'Admin',
             style: TextStyle(
@@ -297,7 +303,9 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
         ],
       ),
     );
-  }
+  },
+);
+}
 
   Widget _buildAccountSection({
     required IconData icon,

@@ -110,40 +110,47 @@ class _MacOsHomeShellState extends State<MacOsHomeShell> {
 
           // Main Workspace (Sidebar + Content)
           Expanded(
-            child: Row(
-              children: [
-                // Left Sidebar: Accounts & Actions
-                MacOsSidebar(
-                  selectedFilterIndex: _selectedFilterIndex,
-                  onFilterSelected: (index) {
-                    setState(() {
-                      _selectedFilterIndex = index;
-                      _selectedTabIndex = 0; // Return to Dashboard to view filtered accounts
-                    });
-                  },
-                  onAddAccount: _handleAddAccount,
-                  onSignOut: _handleSignOut,
-                ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final bool isCompactSidebar = constraints.maxWidth < 960;
 
-                // Active Tab Content
-                Expanded(
-                  child: IndexedStack(
-                    index: _selectedTabIndex,
-                    children: [
-                      MacOsDashboardView(
-                        key: ValueKey('dash_$activeId'),
-                        selectedFilterIndex: _selectedFilterIndex,
+                return Row(
+                  children: [
+                    // Left Sidebar: Accounts & Actions
+                    MacOsSidebar(
+                      isCompact: isCompactSidebar,
+                      selectedFilterIndex: _selectedFilterIndex,
+                      onFilterSelected: (index) {
+                        setState(() {
+                          _selectedFilterIndex = index;
+                          _selectedTabIndex = 0; // Return to Dashboard to view filtered accounts
+                        });
+                      },
+                      onAddAccount: _handleAddAccount,
+                      onSignOut: _handleSignOut,
+                    ),
+
+                    // Active Tab Content
+                    Expanded(
+                      child: IndexedStack(
+                        index: _selectedTabIndex,
+                        children: [
+                          MacOsDashboardView(
+                            key: ValueKey('dash_$activeId'),
+                            selectedFilterIndex: _selectedFilterIndex,
+                          ),
+                          MacOsSecurityView(
+                            key: ValueKey('sec_$activeId'),
+                          ),
+                          MacOsSettingsView(
+                            key: ValueKey('sett_$activeId'),
+                          ),
+                        ],
                       ),
-                      MacOsSecurityView(
-                        key: ValueKey('sec_$activeId'),
-                      ),
-                      MacOsSettingsView(
-                        key: ValueKey('sett_$activeId'),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ],
