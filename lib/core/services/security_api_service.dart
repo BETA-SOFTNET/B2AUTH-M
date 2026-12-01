@@ -63,6 +63,23 @@ class SecurityApiService {
     );
   }
 
+  /// Add a Cloud Authenticator 2FA account.
+  /// Endpoint: POST https://api.bnxmail.com/api/users/2fa/accounts
+  Future<ApiResponse> add2FaAccount({
+    required String accessToken,
+    required String name,
+    required String secret,
+  }) async {
+    return await ApiClient.post(
+      ApiConstants.twoFaAccounts,
+      token: accessToken,
+      body: {
+        'name': name,
+        'secret': secret,
+      },
+    );
+  }
+
   /// Setup 2FA: returns secret key and QR code data.
   /// Endpoint: POST https://api.bnxmail.com/api/users/2fa/setup
   Future<ApiResponse> setup2Fa(String accessToken) async {

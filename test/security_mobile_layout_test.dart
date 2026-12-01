@@ -1,13 +1,19 @@
+import 'dart:convert';
 import 'package:b2auth/core/models/user_account.dart';
+import 'package:b2auth/core/network/api_client.dart';
 import 'package:b2auth/core/providers/account_provider.dart';
 import 'package:b2auth/core/providers/security_provider.dart';
+import 'package:b2auth/core/services/local_storage_service.dart';
 import 'package:b2auth/core/theme/app_theme.dart';
 import 'package:b2auth/macos/screens/macos_security_view.dart';
 import 'package:b2auth/screens/auth/notifiers/auth_notifier.dart';
 import 'package:b2auth/screens/security/security_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   UserAccount buildAccount() => UserAccount(
@@ -121,4 +127,240 @@ void main() {
     expect(find.text('Verify & Enable'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'MacOsSecurityView loads web-saved accountName and persists new account via POST /users/2fa/accounts',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await LocalStorageService.init();
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        ApiClient.debugClientFactory = null;
+      });
+
+      final serverAccounts = <Map<String, dynamic>>[
+        {
+          'id': 'web_1',
+          'accountName': 'ravi',
+          'secretKey': 'EXISTINGSERVERSCT',
+        },
+      ];
+      Map<String, dynamic>? capturedPostBody;
+      String? capturedAuthHeader;
+
+      ApiClient.debugClientFactory = () => MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/users/2fa/accounts') && request.method == 'GET') {
+          return http.Response(
+            jsonEncode({'success': true, 'data': serverAccounts}),
+            200,
+          );
+        }
+        if (path.endsWith('/users/2fa/accounts') && request.method == 'POST') {
+          capturedAuthHeader = request.headers['Authorization'];
+          capturedPostBody = jsonDecode(request.body) as Map<String, dynamic>;
+          final newEntry = {
+            'id': 'srv_new_2',
+            'accountName': capturedPostBody!['name'],
+            'secretKey': capturedPostBody!['secret'],
+          };
+          serverAccounts.add(newEntry);
+          return http.Response(
+            jsonEncode({'success': true, 'data': newEntry}),
+            201,
+          );
+        }
+        if (path.endsWith('/auth/sessions') || path.endsWith('/auth/sessions/external')) {
+          return http.Response(jsonEncode({'success': true, 'data': []}), 200);
+        }
+        return http.Response(jsonEncode({'success': true, 'data': []}), 200);
+      });
+
+      final acc = UserAccount(
+        id: 'acc_web_sync_1',
+        name: 'Ravi Kumar C',
+        displayName: 'Ravi Kumar',
+        username: 'ravinew2004',
+        email: 'ravinew2004@bnxmail.com',
+        avatarLetter: 'R',
+        type: AccountType.personal,
+        isPrimary: true,
+        token: 'jwt_test_token_123',
+        createdAt: DateTime.now(),
+        lastUsed: DateTime.now(),
+      );
+      final accountProvider = AccountProvider()..addAccount(acc);
+      final securityProvider = SecurityProvider();
+      final authNotifier = AuthNotifier()
+        ..loginSuccess(accessToken: 'jwt_test_token_123', email: acc.email);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AccountProvider>.value(value: accountProvider),
+            ChangeNotifierProvider<SecurityProvider>.value(value: securityProvider),
+            ChangeNotifierProvider<AuthNotifier>.value(value: authNotifier),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const Scaffold(body: MacOsSecurityView()),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // Displays accountName ('ravi') from GET /users/2fa/accounts instead of fallback
+      expect(find.text('ravi'), findsOneWidget);
+      expect(find.text('Authenticator connected'), findsOneWidget);
+
+      // Open Add Authenticator Account dialog
+      await tester.tap(find.text('Add account'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // Switch to Manual Entry
+      await tester.tap(find.text('Manual Entry'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // Fill Account Name and Secret Key
+      final textFields = find.byType(TextField);
+      await tester.enterText(textFields.at(0), 'GitHub: vishal');
+      await tester.enterText(textFields.at(1), 'JBSWY3DPEHPK3PXP');
+      await tester.pump();
+
+      // Tap Save Account >
+      await tester.tap(find.text('Save Account >'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(capturedAuthHeader, 'Bearer jwt_test_token_123');
+      expect(capturedPostBody, {
+        'name': 'GitHub: vishal',
+        'secret': 'JBSWY3DPEHPK3PXP',
+      });
+      expect(find.text('Add Authenticator Account'), findsNothing);
+      expect(find.text('GitHub: vishal'), findsOneWidget);
+      expect(find.text('ravi'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'SecurityPage (mobile) persists new authenticator account via POST /users/2fa/accounts',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await LocalStorageService.init();
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        ApiClient.debugClientFactory = null;
+      });
+
+      final serverAccounts = <Map<String, dynamic>>[
+        {
+          'id': 'web_1',
+          'accountName': 'ravi',
+          'secretKey': 'EXISTINGSERVERSCT',
+        },
+      ];
+      Map<String, dynamic>? capturedPostBody;
+
+      ApiClient.debugClientFactory = () => MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/users/2fa/accounts') && request.method == 'GET') {
+          return http.Response(
+            jsonEncode({'success': true, 'data': serverAccounts}),
+            200,
+          );
+        }
+        if (path.endsWith('/users/2fa/accounts') && request.method == 'POST') {
+          capturedPostBody = jsonDecode(request.body) as Map<String, dynamic>;
+          final created = {
+            'id': 'mob_new_1',
+            'accountName': capturedPostBody!['name'],
+            'secretKey': capturedPostBody!['secret'],
+          };
+          serverAccounts.add(created);
+          return http.Response(
+            jsonEncode({'success': true, 'data': created}),
+            201,
+          );
+        }
+        return http.Response(jsonEncode({'success': true, 'data': []}), 200);
+      });
+
+      final acc = UserAccount(
+        id: 'acc_mob_sync_1',
+        name: 'Ravi Kumar C',
+        displayName: 'Ravi Kumar',
+        username: 'ravinew2004',
+        email: 'ravinew2004@bnxmail.com',
+        avatarLetter: 'R',
+        type: AccountType.personal,
+        isPrimary: true,
+        token: 'mob_jwt_token_456',
+        createdAt: DateTime.now(),
+        lastUsed: DateTime.now(),
+      );
+      final accountProvider = AccountProvider()..addAccount(acc);
+      final securityProvider = SecurityProvider();
+      final authNotifier = AuthNotifier()
+        ..loginSuccess(accessToken: 'mob_jwt_token_456', email: acc.email);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AccountProvider>.value(value: accountProvider),
+            ChangeNotifierProvider<SecurityProvider>.value(value: securityProvider),
+            ChangeNotifierProvider<AuthNotifier>.value(value: authNotifier),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const Scaffold(body: SecurityPage()),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('ravi'), findsOneWidget);
+
+      // Open Add Authenticator modal from Authenticator App row
+      final addBtn = find.text('Add Account').first;
+      await tester.ensureVisible(addBtn);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(addBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(find.text('Manual Entry'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      final textFields = find.byType(TextField);
+      await tester.enterText(textFields.at(0), 'AWS Console');
+      await tester.enterText(textFields.at(1), 'AWSSECRETKEY9988');
+      await tester.pump();
+
+      await tester.tap(find.text('Save Account'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(capturedPostBody, {
+        'name': 'AWS Console',
+        'secret': 'AWSSECRETKEY9988',
+      });
+      expect(find.text('Add Authenticator Account'), findsNothing);
+      expect(find.text('AWS Console'), findsOneWidget);
+    },
+  );
 }

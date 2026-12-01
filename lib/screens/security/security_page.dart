@@ -72,21 +72,70 @@ class _SecurityPageState extends State<SecurityPage> {
     }
   }
 
-  void _addAuthenticatorAccount(String name, String secret) {
-    final newAcc = {
-      'id': DateTime.now().millisecondsSinceEpoch.toString(),
-      'name': name,
-      'secret': secret,
-      'createdAt': DateTime.now().toIso8601String(),
-    };
-    setState(() {
-      _authAccounts.add(newAcc);
-    });
+  String _resolveAccessToken() {
+    final currentAcc = context.read<AccountProvider>().selectedAccount;
+    return currentAcc?.token ??
+        LocalStorageService.getAccountToken(currentAcc?.id ?? '') ??
+        LocalStorageService.getString('token_${currentAcc?.id}') ??
+        LocalStorageService.getString(
+          'token_${currentAcc?.email.toLowerCase()}',
+        ) ??
+        context.read<AuthNotifier>().accessToken ??
+        LocalStorageService.getString('access_token') ??
+        '';
+  }
+
+  Future<bool> _addAuthenticatorAccount(String name, String secret) async {
+    final token = _resolveAccessToken();
+    if (token.isEmpty) {
+      if (mounted) {
+        _showFeedback('Please sign in to save authenticator accounts.');
+      }
+      return false;
+    }
+
+    final response = await _securityApiService.add2FaAccount(
+      accessToken: token,
+      name: name,
+      secret: secret,
+    );
+    if (!mounted) return false;
+
+    if (!response.success) {
+      final msg = response.message.isNotEmpty
+          ? response.message
+          : 'Failed to add authenticator account.';
+      _showFeedback(msg);
+      return false;
+    }
+
+    final refreshed = await _securityApiService.fetch2FaAccounts(token);
+    if (!mounted) return true;
+
+    if (refreshed.success && refreshed.data is List) {
+      setState(() {
+        _authAccounts = List<dynamic>.from(refreshed.data as List);
+      });
+    } else {
+      final newAcc = response.data is Map<String, dynamic>
+          ? Map<String, dynamic>.from(response.data as Map<String, dynamic>)
+          : <String, dynamic>{
+              'id': DateTime.now().millisecondsSinceEpoch.toString(),
+              'accountName': name,
+              'name': name,
+              'secretKey': secret,
+              'createdAt': DateTime.now().toIso8601String(),
+            };
+      setState(() {
+        _authAccounts.add(newAcc);
+      });
+    }
     LocalStorageService.setString(
       'cloud_authenticator_accounts',
       jsonEncode(_authAccounts),
     );
     _showFeedback('Authenticator account "$name" added successfully! 🎉');
+    return true;
   }
 
   void _removeAuthenticatorAccount(String id) {
@@ -109,10 +158,7 @@ class _SecurityPageState extends State<SecurityPage> {
   }
 
   Future<void> _fetchActiveSessionsFromApi() async {
-    final token =
-        context.read<AuthNotifier>().accessToken ??
-        LocalStorageService.getString('access_token') ??
-        '';
+    final token = _resolveAccessToken();
     if (token.isEmpty) return;
 
     if (mounted) setState(() => _isLoadingSessions = true);
@@ -166,6 +212,19 @@ class _SecurityPageState extends State<SecurityPage> {
             };
           }).toList();
         });
+      }
+
+      // 3. Fetch saved 2FA cloud accounts: GET /users/2fa/accounts
+      final twoFaAccs = await _securityApiService.fetch2FaAccounts(token);
+      if (twoFaAccs.success && twoFaAccs.data is List) {
+        if (!mounted) return;
+        setState(() {
+          _authAccounts = List<dynamic>.from(twoFaAccs.data as List);
+        });
+        LocalStorageService.setString(
+          'cloud_authenticator_accounts',
+          jsonEncode(_authAccounts),
+        );
       }
     } catch (e) {
       debugPrint('Note fetching sessions: $e');
@@ -780,8 +839,17 @@ class _SecurityPageState extends State<SecurityPage> {
                     const Divider(height: 16),
                     _buildTotpTile(
                       _authAccounts[i] is Map
-                          ? (_authAccounts[i]['name'] ??
-                                'Authenticator Account')
+                          ? ((_authAccounts[i]['accountName']
+                                        ?.toString()
+                                        .isNotEmpty ==
+                                    true)
+                                ? _authAccounts[i]['accountName'].toString()
+                                : ((_authAccounts[i]['name']
+                                              ?.toString()
+                                              .isNotEmpty ==
+                                          true)
+                                      ? _authAccounts[i]['name'].toString()
+                                      : 'Cloud Authenticator'))
                           : _authAccounts[i].toString(),
                       seed,
                       3 + i,

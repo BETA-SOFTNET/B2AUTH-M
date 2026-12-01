@@ -26,6 +26,11 @@ class ApiResponse {
 }
 
 class ApiClient {
+  @visibleForTesting
+  static http.Client Function()? debugClientFactory;
+
+  static http.Client _createClient() => debugClientFactory?.call() ?? http.Client();
+
   static Map<String, String> _buildHeaders({String? token}) {
     final Map<String, String> headers = {
       'Content-Type': 'application/json',
@@ -42,7 +47,7 @@ class ApiClient {
     Map<String, dynamic>? body,
     String? token,
   }) async {
-    final client = http.Client();
+    final client = _createClient();
     try {
       final headers = _buildHeaders(token: token);
       final bodyStr = body != null ? jsonEncode(body) : null;
@@ -96,7 +101,7 @@ class ApiClient {
     Map<String, dynamic>? body,
     String? token,
   }) async {
-    final client = http.Client();
+    final client = _createClient();
     try {
       final headers = _buildHeaders(token: token);
       final bodyStr = body != null ? jsonEncode(body) : null;
@@ -150,7 +155,7 @@ class ApiClient {
     Map<String, dynamic>? body,
     String? token,
   }) async {
-    final client = http.Client();
+    final client = _createClient();
     try {
       final headers = _buildHeaders(token: token);
       final bodyStr = body != null ? jsonEncode(body) : null;
@@ -203,7 +208,7 @@ class ApiClient {
     String url, {
     String? token,
   }) async {
-    final client = http.Client();
+    final client = _createClient();
     try {
       final headers = _buildHeaders(token: token);
       debugPrint('➡️ [API GET] $url');
@@ -250,7 +255,7 @@ class ApiClient {
     String url, {
     String? token,
   }) async {
-    final client = http.Client();
+    final client = _createClient();
     try {
       final headers = _buildHeaders(token: token);
       debugPrint('➡️ [API DELETE] $url');

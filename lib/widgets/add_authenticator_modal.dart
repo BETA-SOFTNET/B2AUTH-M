@@ -1,10 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'scanning_laser_viewfinder.dart';
 
 class AddAuthenticatorModal extends StatefulWidget {
-  final void Function(String name, String secret) onAccountAdded;
+  final FutureOr<dynamic> Function(String name, String secret) onAccountAdded;
   final void Function(String message)? onFeedback;
 
   const AddAuthenticatorModal({
@@ -15,7 +16,8 @@ class AddAuthenticatorModal extends StatefulWidget {
 
   static Future<void> show(
     BuildContext context, {
-    required void Function(String name, String secret) onAccountAdded,
+    required FutureOr<dynamic> Function(String name, String secret)
+        onAccountAdded,
     void Function(String message)? onFeedback,
   }) {
     return showDialog(
@@ -34,6 +36,7 @@ class AddAuthenticatorModal extends StatefulWidget {
 
 class _AddAuthenticatorModalState extends State<AddAuthenticatorModal> {
   int _activeTab = 0; // 0 = Scan QR Code, 1 = Manual Entry
+  bool _isSaving = false;
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _secretController = TextEditingController();
 
@@ -59,9 +62,12 @@ class _AddAuthenticatorModalState extends State<AddAuthenticatorModal> {
       if (photo != null) {
         final rawName = photo.name.split('.').first;
         final pickedName = rawName.isNotEmpty ? rawName : 'Authenticator Account';
-        widget.onAccountAdded(pickedName, 'SECRET2FAKEYXYZ99');
-        Navigator.pop(context);
-        _notify('Camera QR code captured and authenticator synced! 🎉');
+        final result = await Future.sync(
+          () => widget.onAccountAdded(pickedName, 'SECRET2FAKEYXYZ99'),
+        );
+        if (result != false && mounted) {
+          Navigator.pop(context);
+        }
       } else {
         _notify('Camera permissions verified. Point camera at QR code.');
       }
@@ -89,9 +95,12 @@ class _AddAuthenticatorModalState extends State<AddAuthenticatorModal> {
 
       if (!mounted) return;
       if (pickedName != null && pickedName.isNotEmpty) {
-        widget.onAccountAdded(pickedName, 'SECRET2FAKEYXYZ99');
-        Navigator.pop(context);
-        _notify('Image file loaded successfully from internal storage!');
+        final result = await Future.sync(
+          () => widget.onAccountAdded(pickedName!, 'SECRET2FAKEYXYZ99'),
+        );
+        if (result != false && mounted) {
+          Navigator.pop(context);
+        }
       }
     } catch (e) {
       debugPrint('File picker note: $e');
@@ -101,15 +110,27 @@ class _AddAuthenticatorModalState extends State<AddAuthenticatorModal> {
     }
   }
 
-  void _handleSaveManualEntry() {
+  Future<void> _handleSaveManualEntry() async {
+    if (_isSaving) return;
     final accName = _nameController.text.trim();
     final secret = _secretController.text.trim();
     if (accName.isEmpty || secret.isEmpty) {
       _notify('Please provide both Account Name and Secret Key');
       return;
     }
-    widget.onAccountAdded(accName, secret);
-    Navigator.pop(context);
+    setState(() => _isSaving = true);
+    try {
+      final result = await Future.sync(
+        () => widget.onAccountAdded(accName, secret),
+      );
+      if (result != false && mounted) {
+        Navigator.pop(context);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
   }
 
   @override
@@ -421,20 +442,31 @@ class _AddAuthenticatorModalState extends State<AddAuthenticatorModal> {
                             ),
                           ),
                           child: ElevatedButton(
-                            onPressed: _handleSaveManualEntry,
+                            onPressed: _isSaving ? null : _handleSaveManualEntry,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.transparent,
                               shadowColor: Colors.transparent,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
-                            child: const Text(
-                              'Save Account',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
-                            ),
+                            child: _isSaving
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        Colors.white,
+                                      ),
+                                    ),
+                                  )
+                                : const Text(
+                                    'Save Account',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
+                                  ),
                           ),
                         ),
                       ),
@@ -490,24 +522,30 @@ class _AddAuthenticatorModalState extends State<AddAuthenticatorModal> {
           borderRadius: BorderRadius.circular(8),
         ),
         alignment: Alignment.center,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 15,
-              color: isSelected ? Colors.white : const Color(0xFF64748B),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 15,
                 color: isSelected ? Colors.white : const Color(0xFF64748B),
               ),
-            ),
-          ],
+              const SizedBox(width: 6),
+              Text(
+                title,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  color: isSelected ? Colors.white : const Color(0xFF64748B),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

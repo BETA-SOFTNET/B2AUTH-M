@@ -43,15 +43,20 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
     });
   }
 
-  Future<void> _fetchSecurityDataFromApi() async {
+  String _resolveAccessToken() {
     final accountProvider = context.read<AccountProvider>();
     final currentAcc = accountProvider.selectedAccount;
-    final token = currentAcc?.token ??
+    return currentAcc?.token ??
         LocalStorageService.getAccountToken(currentAcc?.id ?? '') ??
         LocalStorageService.getString('token_${currentAcc?.id}') ??
         LocalStorageService.getString('token_${currentAcc?.email.toLowerCase()}') ??
         context.read<AuthNotifier>().accessToken ??
-        LocalStorageService.getString('access_token') ?? '';
+        LocalStorageService.getString('access_token') ??
+        '';
+  }
+
+  Future<void> _fetchSecurityDataFromApi() async {
+    final token = _resolveAccessToken();
     if (token.isEmpty) return;
 
     setState(() {
@@ -258,20 +263,57 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
     );
   }
 
-  void _addAuthenticatorAccount(String name, String secret) {
-    final newAcc = {
-      'id': DateTime.now().millisecondsSinceEpoch.toString(),
-      'name': name,
-      'secret': secret,
-      'issuer': name.contains(':') ? name.split(':').first.trim() : 'B2Auth',
-      'code': '592 104',
-      'createdAt': DateTime.now().toIso8601String(),
-    };
-    setState(() {
-      _authAccounts = [..._authAccounts, newAcc];
-    });
-    LocalStorageService.setString('cloud_authenticator_accounts', jsonEncode(_authAccounts));
+  Future<bool> _addAuthenticatorAccount(String name, String secret) async {
+    final token = _resolveAccessToken();
+    if (token.isEmpty) {
+      if (mounted) {
+        _showFeedback('Please sign in to save authenticator accounts.');
+      }
+      return false;
+    }
+
+    final response = await _securityApiService.add2FaAccount(
+      accessToken: token,
+      name: name,
+      secret: secret,
+    );
+    if (!mounted) return false;
+
+    if (!response.success) {
+      final msg = response.message.isNotEmpty
+          ? response.message
+          : 'Failed to add authenticator account.';
+      _showFeedback(msg);
+      return false;
+    }
+
+    final refreshed = await _securityApiService.fetch2FaAccounts(token);
+    if (!mounted) return true;
+
+    if (refreshed.success && refreshed.data is List) {
+      setState(() {
+        _authAccounts = List<dynamic>.from(refreshed.data as List);
+      });
+    } else {
+      final created = response.data is Map<String, dynamic>
+          ? Map<String, dynamic>.from(response.data as Map<String, dynamic>)
+          : <String, dynamic>{
+              'id': DateTime.now().millisecondsSinceEpoch.toString(),
+              'accountName': name,
+              'name': name,
+              'secretKey': secret,
+              'createdAt': DateTime.now().toIso8601String(),
+            };
+      setState(() {
+        _authAccounts = [..._authAccounts, created];
+      });
+    }
+    LocalStorageService.setString(
+      'cloud_authenticator_accounts',
+      jsonEncode(_authAccounts),
+    );
     _showFeedback('Authenticator account "$name" added successfully!');
+    return true;
   }
 
   void _removeAuthenticatorAccount(String id) {
@@ -284,6 +326,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
 
   void _showAddAuthenticatorModal() {
     int activeTab = 0; // 0: Scan QR Code, 1: Manual Entry
+    bool isSaving = false;
     final nameController = TextEditingController();
     final secretController = TextEditingController();
 
@@ -497,9 +540,8 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                                     if (photo != null) {
                                       final rawName = photo.name.split('.').first;
                                       final pickedName = rawName.isNotEmpty ? rawName : 'Authenticator Account';
-                                      _addAuthenticatorAccount(pickedName, 'SECRET2FAKEYXYZ99');
-                                      if (modalCtx.mounted) Navigator.pop(modalCtx);
-                                      _showFeedback('Camera QR code captured and authenticator synced! 🎉');
+                                      final saved = await _addAuthenticatorAccount(pickedName, 'SECRET2FAKEYXYZ99');
+                                      if (saved && modalCtx.mounted) Navigator.pop(modalCtx);
                                     } else {
                                       _showFeedback('Camera permissions verified. Point camera at QR code.');
                                     }
@@ -543,11 +585,10 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                                     }
 
                                     if (pickedName != null && pickedName.isNotEmpty) {
-                                      _addAuthenticatorAccount(pickedName, 'SECRET2FAKEYXYZ99');
-                                      if (modalCtx.mounted) {
+                                      final saved = await _addAuthenticatorAccount(pickedName, 'SECRET2FAKEYXYZ99');
+                                      if (saved && modalCtx.mounted) {
                                         Navigator.pop(modalCtx);
                                       }
-                                      _showFeedback('Image file loaded successfully from internal storage!');
                                     }
                                   } catch (e) {
                                     debugPrint('File picker note: $e');
@@ -710,25 +751,41 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                                   ),
                                 ),
                                 child: ElevatedButton(
-                                  onPressed: () {
-                                    final accName = nameController.text.trim();
-                                    final secret = secretController.text.trim();
-                                    if (accName.isEmpty || secret.isEmpty) {
-                                      _showFeedback('Please provide both Account Name and Secret Key');
-                                      return;
-                                    }
-                                    _addAuthenticatorAccount(accName, secret);
-                                    Navigator.pop(modalCtx);
-                                  },
+                                  onPressed: isSaving
+                                      ? null
+                                      : () async {
+                                          final accName = nameController.text.trim();
+                                          final secret = secretController.text.trim();
+                                          if (accName.isEmpty || secret.isEmpty) {
+                                            _showFeedback('Please provide both Account Name and Secret Key');
+                                            return;
+                                          }
+                                          setDialogState(() => isSaving = true);
+                                          final saved = await _addAuthenticatorAccount(accName, secret);
+                                          if (saved) {
+                                            if (modalCtx.mounted) Navigator.pop(modalCtx);
+                                          } else if (modalCtx.mounted) {
+                                            setDialogState(() => isSaving = false);
+                                          }
+                                        },
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: Colors.transparent,
                                     shadowColor: Colors.transparent,
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                   ),
-                                  child: const Text(
-                                    'Save Account >',
-                                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.white),
-                                  ),
+                                  child: isSaving
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                          ),
+                                        )
+                                      : const Text(
+                                          'Save Account >',
+                                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.white),
+                                        ),
                                 ),
                               ),
                             ),
@@ -1208,9 +1265,23 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                   children: _authAccounts.asMap().entries.map((entry) {
                     final idx = entry.key;
                     final acc = entry.value;
-                    final name = acc is Map ? (acc['name'] ?? 'Authenticator Account') : acc.toString();
-                    final id = acc is Map ? (acc['id'] ?? '') : '';
-                    final code = acc is Map ? (acc['code'] ?? '592 104') : '592 104';
+                    final name = acc is Map
+                        ? ((acc['accountName']?.toString().isNotEmpty == true)
+                              ? acc['accountName'].toString()
+                              : ((acc['name']?.toString().isNotEmpty == true)
+                                    ? acc['name'].toString()
+                                    : 'Cloud Authenticator'))
+                        : acc.toString();
+                    final id = acc is Map ? (acc['id']?.toString() ?? '') : '';
+                    final code = acc is Map ? acc['code']?.toString() : null;
+                    final accountTag = acc is Map
+                        ? (acc['account']?.toString() ?? acc['email']?.toString() ?? '')
+                        : '';
+                    final statusText = (code != null && code.isNotEmpty)
+                        ? 'Code: $code • Synced'
+                        : (accountTag.isNotEmpty && !name.contains(accountTag)
+                              ? 'Authenticator connected • $accountTag'
+                              : 'Authenticator connected');
 
                     return Column(
                       children: [
@@ -1233,7 +1304,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                                 children: [
                                   Text(name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MacOsTheme.textPrimary), overflow: TextOverflow.ellipsis),
                                   const SizedBox(height: 2),
-                                  Text('Code: $code • Synced', style: const TextStyle(fontSize: 11.5, color: Color(0xFF16A34A), fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
+                                  Text(statusText, style: const TextStyle(fontSize: 11.5, color: Color(0xFF16A34A), fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
                                 ],
                               ),
                             ),
