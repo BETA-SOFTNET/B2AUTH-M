@@ -401,12 +401,15 @@ class _HomeScreenState extends State<HomeScreen> {
             else
               Icon(Icons.gps_fixed, color: accentColor, size: 14),
             const SizedBox(width: 6),
-            Text(
-              location,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: accentColor,
+            Flexible(
+              child: Text(
+                location,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: accentColor,
+                ),
               ),
             ),
             const SizedBox(width: 4),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
+import '../../widgets/app_logo_badge.dart';
 import '../../widgets/neumorphic_card.dart';
 import '../../widgets/custom_button.dart';
 import '../../core/models/linked_app_info.dart';
@@ -14,8 +15,15 @@ class LinkedAppsPage extends StatefulWidget {
 
 class _LinkedAppsPageState extends State<LinkedAppsPage> {
   late List<LinkedAppInfo> _apps;
+  final TextEditingController _searchController = TextEditingController();
   String _selectedCategory = 'All';
   String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -83,104 +91,115 @@ class _LinkedAppsPageState extends State<LinkedAppsPage> {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.75,
-        ),
-        padding: const EdgeInsets.all(20),
-        decoration: const BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
+      builder: (context) => SafeArea(
+        top: false,
+        child: Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.78,
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          decoration: const BoxDecoration(
+            color: AppColors.background,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
                     decoration: BoxDecoration(
-                      color: app.brandColor.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Icon(app.icon, color: app.brandColor, size: 32),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(app.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
-                        Text(app.category, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary), overflow: TextOverflow.ellipsis),
-                      ],
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              const Text('OAuth 2.0 Integration Details', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.border),
                 ),
-                child: Column(
+                const SizedBox(height: 16),
+                Row(
                   children: [
-                    _buildDetailRow('Client ID', 'app_client_id_${app.id}_9821'),
-                    const Divider(height: 16),
-                    _buildDetailRow('Grant Type', 'Authorization Code (PKCE)'),
-                    const Divider(height: 16),
-                    _buildDetailRow('SSO Domain', 'auth.${app.id.replaceAll('_', '')}.com'),
-                    const Divider(height: 16),
-                    _buildDetailRow('Token Status', app.isConnected ? 'Valid (Expires in 24d)' : 'Revoked'),
+                    AppLogoBadge(
+                      appName: '${app.id} ${app.name}',
+                      size: 52,
+                      isCircular: false,
+                      fallbackIcon: app.icon,
+                      fallbackColor: app.brandColor,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            app.name,
+                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            app.category,
+                            style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: CustomButton(
-                      text: 'Force Re-Sync',
-                      icon: Icons.sync_rounded,
-                      onPressed: () {
-                        Navigator.pop(context);
-                        _showFeedback('${app.name} synchronized!');
-                      },
-                    ),
+                const SizedBox(height: 20),
+                const Text('OAuth 2.0 Integration Details', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.border),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: CustomButton(
-                      text: app.isConnected ? 'Revoke Access' : 'Re-connect',
-                      isPremium: !app.isConnected,
-                      onPressed: () {
-                        setState(() => app.isConnected = !app.isConnected);
-                        Navigator.pop(context);
-                        _showFeedback(app.isConnected ? '${app.name} re-connected!' : '${app.name} access revoked!');
-                      },
-                    ),
+                  child: Column(
+                    children: [
+                      _buildDetailRow('Client ID', 'app_client_id_${app.id}_9821'),
+                      const Divider(height: 16),
+                      _buildDetailRow('Grant Type', 'Authorization Code (PKCE)'),
+                      const Divider(height: 16),
+                      _buildDetailRow('SSO Domain', 'auth.${app.id.replaceAll('_', '')}.com'),
+                      const Divider(height: 16),
+                      _buildDetailRow('Token Status', app.isConnected ? 'Valid (Expires in 24d)' : 'Revoked'),
+                    ],
                   ),
-                ],
-              ),
-            ],
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: CustomButton(
+                        text: 'Force Re-Sync',
+                        icon: Icons.sync_rounded,
+                        onPressed: () {
+                          Navigator.pop(context);
+                          _showFeedback('${app.name} synchronized!');
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: CustomButton(
+                        text: app.isConnected ? 'Revoke Access' : 'Re-connect',
+                        isPremium: !app.isConnected,
+                        onPressed: () {
+                          setState(() => app.isConnected = !app.isConnected);
+                          Navigator.pop(context);
+                          _showFeedback(app.isConnected ? '${app.name} re-connected!' : '${app.name} access revoked!');
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -282,7 +301,10 @@ class _LinkedAppsPageState extends State<LinkedAppsPage> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        centerTitle: false,
+        titleSpacing: 4,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
           onPressed: () => Navigator.pop(context),
@@ -292,26 +314,40 @@ class _LinkedAppsPageState extends State<LinkedAppsPage> {
           style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 18),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.add_link_rounded, color: AppColors.primary),
-            tooltip: 'Connect App',
-            onPressed: _showAddAppDialog,
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: IconButton(
+              icon: const Icon(Icons.add_link_rounded, color: AppColors.primary),
+              tooltip: 'Connect App',
+              onPressed: _showAddAppDialog,
+            ),
           ),
         ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Search & Filter
               TextField(
+                controller: _searchController,
+                textInputAction: TextInputAction.search,
                 onChanged: (val) => setState(() => _searchQuery = val.toLowerCase().trim()),
                 decoration: InputDecoration(
                   hintText: 'Search linked applications...',
                   prefixIcon: const Icon(Icons.search_rounded, color: AppColors.primary),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 18, color: AppColors.textSecondary),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _searchQuery = '');
+                          },
+                        )
+                      : null,
                   filled: true,
                   fillColor: Colors.white,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -319,7 +355,7 @@ class _LinkedAppsPageState extends State<LinkedAppsPage> {
                   enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.border)),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
               // Filter Chips
               SingleChildScrollView(
@@ -333,9 +369,13 @@ class _LinkedAppsPageState extends State<LinkedAppsPage> {
                         label: Text(cat),
                         selected: isSel,
                         selectedColor: AppColors.primary,
+                        backgroundColor: Colors.white,
+                        checkmarkColor: Colors.white,
+                        side: BorderSide(color: isSel ? AppColors.primary : AppColors.border),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         labelStyle: TextStyle(
                           color: isSel ? Colors.white : AppColors.textPrimary,
-                          fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+                          fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
                           fontSize: 12,
                         ),
                         onSelected: (val) {
@@ -348,7 +388,7 @@ class _LinkedAppsPageState extends State<LinkedAppsPage> {
                   }).toList(),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
               if (filteredApps.isEmpty)
                 const Padding(
@@ -366,80 +406,104 @@ class _LinkedAppsPageState extends State<LinkedAppsPage> {
                   itemBuilder: (context, index) {
                     final app = filteredApps[index];
                     return NeumorphicCard(
-                      padding: const EdgeInsets.all(18),
+                      borderRadius: 20,
+                      padding: const EdgeInsets.all(16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: app.brandColor.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                child: Icon(app.icon, color: app.brandColor, size: 28),
+                              AppLogoBadge(
+                                appName: '${app.id} ${app.name}',
+                                size: 48,
+                                isCircular: false,
+                                fallbackIcon: app.icon,
+                                fallbackColor: app.brandColor,
                               ),
-                              const SizedBox(width: 14),
+                              const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Row(
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 4,
+                                      crossAxisAlignment: WrapCrossAlignment.center,
                                       children: [
-                                        Expanded(
-                                          child: Text(
-                                            app.name,
-                                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                                            overflow: TextOverflow.ellipsis,
+                                        Text(
+                                          app.name,
+                                          style: const TextStyle(
+                                            fontSize: 15.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: AppColors.textPrimary,
                                           ),
                                         ),
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                                           decoration: BoxDecoration(
-                                            color: app.isConnected ? AppColors.success.withValues(alpha: 0.12) : AppColors.error.withValues(alpha: 0.12),
-                                            borderRadius: BorderRadius.circular(8),
+                                            color: app.isConnected
+                                                ? AppColors.success.withValues(alpha: 0.12)
+                                                : AppColors.error.withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(6),
                                           ),
                                           child: Text(
                                             app.isConnected ? 'CONNECTED' : 'REVOKED',
                                             style: TextStyle(
-                                              fontSize: 10,
+                                              fontSize: 9.5,
                                               fontWeight: FontWeight.bold,
+                                              letterSpacing: 0.3,
                                               color: app.isConnected ? AppColors.success : AppColors.error,
                                             ),
                                           ),
                                         ),
                                       ],
                                     ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      app.category,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      '${app.category} • Synced ${app.lastSync}',
-                                      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                                      overflow: TextOverflow.ellipsis,
+                                      'Synced ${app.lastSync}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textSecondary.withValues(alpha: 0.85),
+                                      ),
                                     ),
                                   ],
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              Switch(
-                                value: app.isConnected,
-                                activeThumbColor: AppColors.primary,
-                                onChanged: (val) {
-                                  setState(() => app.isConnected = val);
-                                  _showFeedback(val ? '${app.name} connected' : '${app.name} access revoked');
-                                },
+                              Transform.scale(
+                                scale: 0.88,
+                                alignment: Alignment.centerRight,
+                                child: Switch.adaptive(
+                                  value: app.isConnected,
+                                  activeTrackColor: AppColors.primary,
+                                  onChanged: (val) {
+                                    setState(() => app.isConnected = val);
+                                    _showFeedback(val ? '${app.name} connected' : '${app.name} access revoked');
+                                  },
+                                ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 14),
-                          const Divider(height: 1),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 12),
+                          Divider(height: 1, color: AppColors.border.withValues(alpha: 0.7)),
+                          const SizedBox(height: 12),
                           Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               Expanded(
                                 child: Wrap(
                                   spacing: 6,
-                                  runSpacing: 4,
+                                  runSpacing: 6,
                                   children: app.scopes
                                       .map(
                                         (s) => Container(
@@ -455,17 +519,18 @@ class _LinkedAppsPageState extends State<LinkedAppsPage> {
                                       .toList(),
                                 ),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: 10),
                               InkWell(
                                 onTap: () => _showAppDetailsModal(app),
+                                borderRadius: BorderRadius.circular(8),
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 4),
+                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: const [
-                                      Text('Inspect', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                                      Text('Inspect', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.primary)),
                                       SizedBox(width: 2),
-                                      Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.primary),
+                                      Icon(Icons.chevron_right_rounded, size: 17, color: AppColors.primary),
                                     ],
                                   ),
                                 ),

@@ -4269,12 +4269,14 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Cliks Business Subscription',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white : const Color(0xFF202124),
+                  Expanded(
+                    child: Text(
+                      'Cliks Business Subscription',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? Colors.white : const Color(0xFF202124),
+                      ),
                     ),
                   ),
                   if (_isLoadingSubscription)

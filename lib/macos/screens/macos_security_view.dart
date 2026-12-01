@@ -9,6 +9,7 @@ import '../../core/services/auth_api_service.dart';
 import '../../core/services/security_api_service.dart';
 import '../../core/services/local_storage_service.dart';
 import '../../screens/auth/notifiers/auth_notifier.dart';
+import '../../widgets/app_logo_badge.dart';
 import '../../widgets/scanning_laser_viewfinder.dart';
 import '../theme/macos_theme.dart';
 
@@ -1807,7 +1808,12 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                                       if (idx > 0) const Divider(height: 16, color: MacOsTheme.border),
                                       Row(
                                         children: [
-                                          _buildThirdPartyAppIcon(app['name'] ?? 'Bit Tool'),
+                                          AppLogoBadge(
+                                            appName: app['name'] ?? 'Bit Tool',
+                                            size: 36,
+                                            isCircular: true,
+                                            preferLetterAvatarForBetaAndAccount: true,
+                                          ),
                                           const SizedBox(width: 14),
                                           Expanded(
                                             child: Column(
@@ -1888,94 +1894,6 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                     ),
         ),
       ],
-    );
-  }
-
-  Widget _buildThirdPartyAppIcon(String appName, {double size = 36}) {
-    final lower = appName.toLowerCase().trim();
-
-    if (lower.contains('cliks business') || lower.contains('cliks_business')) {
-      return ClipOval(
-        child: Image.asset(
-          'assets/cliks_business_img.png',
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => _buildLetterAvatar('C', size: size, bg: const Color(0xFFDCFCE7), fg: const Color(0xFF16A34A)),
-        ),
-      );
-    }
-
-    if (lower.contains('bit tool') || lower.contains('bit_tool') || lower == 'bittool') {
-      return ClipOval(
-        child: Container(
-          width: size,
-          height: size,
-          color: Colors.white,
-          child: Image.asset(
-            'assets/bit_tool_logo.png',
-            width: size,
-            height: size,
-            fit: BoxFit.contain,
-            errorBuilder: (context, error, stackTrace) => _buildLetterAvatar('B', size: size, bg: const Color(0xFFEFF6FF), fg: const Color(0xFF2563EB)),
-          ),
-        ),
-      );
-    }
-
-    if (lower.contains('cliks')) {
-      return ClipOval(
-        child: Image.asset(
-          'assets/cliks_logo.png',
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => _buildLetterAvatar('C', size: size, bg: const Color(0xFFDCFCE7), fg: const Color(0xFF16A34A)),
-        ),
-      );
-    }
-
-    if (lower.contains('bnx') || lower.contains('mail')) {
-      return ClipOval(
-        child: Image.asset(
-          'assets/bnx_mail_logo.png',
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => _buildLetterAvatar('M', size: size, bg: const Color(0xFFEFF6FF), fg: const Color(0xFF2563EB)),
-        ),
-      );
-    }
-
-    if (lower.contains('beta')) {
-      return _buildLetterAvatar('B', size: size, bg: const Color(0xFFEFF6FF), fg: const Color(0xFF2563EB));
-    }
-
-    if (lower.contains('account') || lower.contains('settings')) {
-      return _buildLetterAvatar('A', size: size, bg: const Color(0xFFEFF6FF), fg: const Color(0xFF2563EB));
-    }
-
-    final initial = appName.isNotEmpty ? appName[0].toUpperCase() : 'A';
-    return _buildLetterAvatar(initial, size: size, bg: const Color(0xFFEFF6FF), fg: const Color(0xFF2563EB));
-  }
-
-  Widget _buildLetterAvatar(String letter, {double size = 36, required Color bg, required Color fg}) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: bg,
-        shape: BoxShape.circle,
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        letter,
-        style: TextStyle(
-          fontSize: size * 0.44,
-          fontWeight: FontWeight.w700,
-          color: fg,
-        ),
-      ),
     );
   }
 }
