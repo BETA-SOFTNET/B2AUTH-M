@@ -16,6 +16,8 @@ import '../data/providers/settings_provider.dart';
 import '../models/account_model.dart';
 import '../models/two_factor_model.dart';
 import 'package:b2auth/standalone_macos_storage/pages/macos_storage_page.dart';
+import 'package:b2auth/standalone_macos_storage/core/network/token_service.dart'
+    as storage_token;
 
 class ManageAccountScreen extends ConsumerStatefulWidget {
   final int initialTab;
@@ -1468,11 +1470,21 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     }
   }
 
-  void _navigateToStoragePage() {
+  Future<void> _navigateToStoragePage() async {
+    storage_token.TokenService.externalTokenResolver ??=
+        (email) => TokenService.getAccessToken(email);
+    storage_token.TokenService.externalRefreshTokenResolver ??=
+        (_) => TokenService.getRefreshToken();
+
     final active = ref.read(activeAccountProvider);
     final currentEmail = active.email.isNotEmpty
-        ? active.email
-        : (widget.accountEmail ?? '');
+        ? active.email.trim().toLowerCase()
+        : (widget.accountEmail ?? '').trim().toLowerCase();
+
+    final resolvedToken = await TokenService.getAccessToken(
+      currentEmail.isNotEmpty ? currentEmail : null,
+    );
+    if (!mounted) return;
 
     if (widget.onNavigateToStorage != null) {
       widget.onNavigateToStorage!();
@@ -1481,6 +1493,7 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
         MaterialPageRoute(
           builder: (context) => MacOsStoragePage(
             accountEmail: currentEmail.isNotEmpty ? currentEmail : null,
+            accessToken: resolvedToken,
             onBack: () => Navigator.of(context).pop(),
             backButtonTooltip: 'Back to Account',
           ),

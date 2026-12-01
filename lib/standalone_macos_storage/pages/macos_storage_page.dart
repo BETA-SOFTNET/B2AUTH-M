@@ -1,11 +1,13 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../data/providers/storage_provider.dart';
 import '../data/providers/storage_account_provider.dart';
 import '../data/repositories/storage_repository.dart';
@@ -34,7 +36,15 @@ enum _StorageTab {
 /// Standalone macOS Storage Page.
 /// Self-contained with zero external application dependencies.
 class MacOsStoragePage extends ConsumerStatefulWidget {
+  static const String bnxMailWebUrl = 'https://bnxmail.com/';
+  static const String cliksWebUrl = 'https://cliks.beta-softnet.com/';
+  static const String cliksBusinessWebUrl = 'https://cliksbusiness.com/';
+
+  @visibleForTesting
+  static Future<bool> Function(String url)? debugUrlLauncherOverride;
+
   final String? accountEmail;
+  final String? accessToken;
   final VoidCallback? onBack;
   final VoidCallback? onBetaLogoTap;
   final String backButtonTooltip;
@@ -42,6 +52,7 @@ class MacOsStoragePage extends ConsumerStatefulWidget {
   const MacOsStoragePage({
     super.key,
     this.accountEmail,
+    this.accessToken,
     this.onBack,
     this.onBetaLogoTap,
     this.backButtonTooltip = 'Back to App',
@@ -54,6 +65,7 @@ class MacOsStoragePage extends ConsumerStatefulWidget {
 class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
   _StorageTab _activeTab = _StorageTab.home;
   bool _isAccountMenuOpen = false;
+  bool _isSidebarDrawerOpen = false;
   String _lastUpdatedText = 'Just now';
   bool _isRefreshing = false;
 
@@ -120,10 +132,51 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
     setState(() => _selectedTheme = theme);
   }
 
+  Future<void> _openExternalAppUrl(String url, String appName) async {
+    final uri = Uri.parse(url);
+    try {
+      final launched = MacOsStoragePage.debugUrlLauncherOverride != null
+          ? await MacOsStoragePage.debugUrlLauncherOverride!(url)
+          : await launchUrl(
+              uri,
+              mode: kIsWeb
+                  ? LaunchMode.platformDefault
+                  : LaunchMode.externalApplication,
+            );
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Unable to open $appName ($url).',
+              style: GoogleFonts.inter(),
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Unable to open $appName ($url).',
+              style: GoogleFonts.inter(),
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     StorageDebug.log('[STORAGE UI] Storage screen opened');
+    TokenService.seedSessionHint(
+      email: widget.accountEmail,
+      accessToken: widget.accessToken,
+    );
     _recycleItems = _createDefaultRecycleItems();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final savedTheme = await TokenService.getThemePreference();
@@ -135,9 +188,24 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           ? widget.accountEmail!.trim().toLowerCase()
           : (await TokenService.getUserEmail() ?? '');
 
+      if (widget.accessToken != null &&
+          widget.accessToken!.isNotEmpty &&
+          !TokenService.isTokenExpired(widget.accessToken)) {
+        await TokenService.saveTokens(
+          accessToken: widget.accessToken!,
+          email: initialEmail.isNotEmpty ? initialEmail : null,
+        );
+      }
+
+      if (!mounted) return;
+      final prevEmail = ref.read(activeAccountProvider).email.trim().toLowerCase();
+      bool switchedAccount = false;
+
       if (initialEmail.isNotEmpty) {
         final name = await TokenService.getUserName(initialEmail);
         final avatar = await TokenService.getUserAvatar(initialEmail);
+        if (!mounted) return;
+        switchedAccount = prevEmail != initialEmail;
         ref
             .read(activeAccountProvider.notifier)
             .updateAccount(
@@ -146,12 +214,14 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               avatarUrl: avatar,
             );
       }
-      ref
-          .read(storageQuotaProvider.notifier)
-          .fetchQuota(initialEmail.isNotEmpty ? initialEmail : null);
-      ref
-          .read(vaultFilesProvider.notifier)
-          .loadFiles(initialEmail.isNotEmpty ? initialEmail : null);
+      if (!switchedAccount) {
+        ref
+            .read(storageQuotaProvider.notifier)
+            .fetchQuota(initialEmail.isNotEmpty ? initialEmail : null);
+        ref
+            .read(vaultFilesProvider.notifier)
+            .loadFiles(initialEmail.isNotEmpty ? initialEmail : null);
+      }
     });
   }
 
@@ -182,18 +252,30 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
 
   @override
   Widget build(BuildContext context) {
+    final double screenWidth = MediaQuery.of(context).size.width;
     final bool isMobileDevice =
         !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.android ||
             defaultTargetPlatform == TargetPlatform.iOS);
-    final bool isMobile =
-        isMobileDevice ||
-        (MediaQuery.of(context).size.width < 800 &&
-            defaultTargetPlatform != TargetPlatform.macOS &&
-            defaultTargetPlatform != TargetPlatform.windows);
-
+    // Collapse the permanent left sidebar behind the hamburger line icon
+    // whenever the window is resized below 960px or on compact viewports.
+    final bool isCompactSidebar = screenWidth < 960;
+    final bool isCompactContent = screenWidth < 720;
     final bool darkMode = _isDark;
     final baseTheme = darkMode ? ThemeData.dark() : ThemeData.light();
+
+    final activeAccount = ref.watch(activeAccountProvider);
+    final targetEmail =
+        (widget.accountEmail != null && widget.accountEmail!.isNotEmpty)
+        ? widget.accountEmail!
+        : activeAccount.email;
+    final shortUser = targetEmail.isNotEmpty
+        ? (activeAccount.email == targetEmail &&
+                  activeAccount.name.isNotEmpty &&
+                  !activeAccount.name.contains('@')
+              ? activeAccount.name
+              : targetEmail.split('@').first)
+        : 'User';
 
     return Theme(
       data: baseTheme.copyWith(
@@ -218,28 +300,36 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             Column(
               children: [
                 // ─── 1. TOP GLOBAL HEADER BAR ───
-                if (isMobile)
-                  SafeArea(bottom: false, child: _buildTopBar(isMobile: true))
+                if (isMobileDevice || isCompactSidebar)
+                  SafeArea(
+                    bottom: false,
+                    child: _buildTopBar(
+                      isMobile: isCompactContent,
+                      showMenuButton: isCompactSidebar,
+                    ),
+                  )
                 else
-                  _buildTopBar(isMobile: false),
-
-                // ─── 1.1 MOBILE TAB BAR (Only on Mobile) ───
-                if (isMobile) _buildMobileStorageTabBar(),
+                  _buildTopBar(
+                    isMobile: isCompactContent,
+                    showMenuButton: false,
+                  ),
 
                 // ─── 2. MAIN LAYOUT: SIDEBAR + CONTENT ───
                 Expanded(
-                  child: isMobile
+                  child: isCompactSidebar
                       ? Container(
                           color: _bgPage,
                           child: _activeTab == _StorageTab.settings
-                              ? _buildSettingsView(isMobile: true)
+                              ? _buildSettingsView(isMobile: isCompactContent)
                               : SingleChildScrollView(
                                   physics: const BouncingScrollPhysics(),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 16,
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: isCompactContent ? 16 : 24,
+                                    vertical: isCompactContent ? 16 : 24,
                                   ),
-                                  child: _buildActiveTabView(isMobile: true),
+                                  child: _buildActiveTabView(
+                                    isMobile: isCompactContent,
+                                  ),
                                 ),
                         )
                       : Row(
@@ -284,9 +374,38 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 ),
               ),
               Positioned(
-                top: isMobile ? (MediaQuery.of(context).padding.top + 54) : 58,
-                right: isMobile ? 12 : 28,
+                top: (isMobileDevice || isCompactSidebar)
+                    ? (MediaQuery.of(context).padding.top +
+                          (isCompactContent ? 54 : 60))
+                    : 58,
+                right: isCompactContent ? 12 : 28,
                 child: _buildAccountDropdownCard(),
+              ),
+            ],
+
+            // ─── 4. COLLAPSED SIDEBAR DRAWER OVERLAY (Resized / Compact Window) ───
+            if (isCompactSidebar && _isSidebarDrawerOpen) ...[
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _isSidebarDrawerOpen = false),
+                  child: BackdropFilter(
+                    filter: ui.ImageFilter.blur(sigmaX: 4, sigmaY: 4),
+                    child: Container(
+                      color: (darkMode ? Colors.black : const Color(0xFF0F172A))
+                          .withValues(alpha: darkMode ? 0.45 : 0.20),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 0,
+                bottom: 0,
+                left: 0,
+                child: _buildSidebarDrawer(
+                  screenWidth: screenWidth,
+                  shortUser: shortUser,
+                ),
               ),
             ],
           ],
@@ -296,94 +415,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
   }
 
   // ═══════════════════════════════════════════════════════════════
-  // MOBILE STORAGE TAB BAR (Horizontal scrollable tabs)
+  // TOP BAR (Menu Drawer Toggle, Back Navigation, Beta Logo, User Pill)
   // ═══════════════════════════════════════════════════════════════
-  Widget _buildMobileStorageTabBar() {
-    final tabs = [
-      (_StorageTab.home, LucideIcons.home, 'Home'),
-      (_StorageTab.bnxMail, LucideIcons.mail, 'BNX Mail'),
-      (_StorageTab.cliks, LucideIcons.messageSquare, 'Cliks'),
-      (_StorageTab.cliksBusiness, LucideIcons.briefcase, 'Cliks Business'),
-      (_StorageTab.storageUsage, LucideIcons.pieChart, 'Usage'),
-      (_StorageTab.recycleBin, LucideIcons.trash2, 'Recycle Bin'),
-      (_StorageTab.manageApps, LucideIcons.layoutGrid, 'Manage Apps'),
-      (_StorageTab.settings, LucideIcons.settings, 'Settings'),
-    ];
-
-    return Container(
-      height: 48,
-      decoration: BoxDecoration(
-        color: _bgSurface,
-        border: Border(
-          bottom: BorderSide(color: _borderColor, width: 1.0),
-        ),
-      ),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        itemCount: tabs.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final tab = tabs[index];
-          final isSelected = _activeTab == tab.$1;
-          return InkWell(
-            onTap: () => setState(() => _activeTab = tab.$1),
-            borderRadius: BorderRadius.circular(20),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? const Color(0xFF2563EB)
-                    : _bgElevated,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: const Color(
-                            0xFF2563EB,
-                          ).withValues(alpha: 0.25),
-                          blurRadius: 4,
-                          offset: const Offset(0, 2),
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    tab.$2,
-                    size: 14,
-                    color: isSelected ? Colors.white : _textBody,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    tab.$3,
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      fontWeight: isSelected
-                          ? FontWeight.w600
-                          : FontWeight.w500,
-                      color: isSelected
-                          ? Colors.white
-                          : _textBody,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  // TOP BAR (Beta Logo, Return to Mail, User Account Pill)
-  // ═══════════════════════════════════════════════════════════════
-  Widget _buildTopBar({bool isMobile = false}) {
+  Widget _buildTopBar({bool isMobile = false, bool showMenuButton = false}) {
     final activeAccount = ref.watch(activeAccountProvider);
     final targetEmail =
         (widget.accountEmail != null && widget.accountEmail!.isNotEmpty)
@@ -399,7 +433,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
 
     return Container(
       height: isMobile ? 54 : 60,
-      padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 24),
+      padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 24),
       decoration: BoxDecoration(
         color: _bgSurface,
         border: Border(
@@ -408,6 +442,26 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       ),
       child: Row(
         children: [
+          if (showMenuButton) ...[
+            IconButton(
+              icon: Icon(
+                Icons.menu_rounded,
+                size: 22,
+                color: _textPrimary,
+              ),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              tooltip: 'Open navigation menu',
+              onPressed: () {
+                setState(() {
+                  _isAccountMenuOpen = false;
+                  _isSidebarDrawerOpen = !_isSidebarDrawerOpen;
+                });
+              },
+            ),
+            const SizedBox(width: 2),
+          ],
+
           // Back button near the Beta logo on top left (for all OS platforms)
           IconButton(
             icon: Icon(
@@ -869,7 +923,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
   }
 
   // ═══════════════════════════════════════════════════════════════
-  // LEFT SIDEBAR NAVIGATION (Matching Reference Images)
+  // LEFT SIDEBAR NAVIGATION & COLLAPSED SLIDE-OVER DRAWER
   // ═══════════════════════════════════════════════════════════════
   Widget _buildSidebar() {
     return Container(
@@ -878,51 +932,227 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         color: _bgSurface,
         border: Border(right: BorderSide(color: _borderColor, width: 1.0)),
       ),
-      child: ListView(
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
-        children: [
-          // Home
-          InkWell(
-            onTap: () => setState(() => _activeTab = _StorageTab.home),
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: _activeTab == _StorageTab.home
-                    ? const Color(0xFF2563EB)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: _activeTab == _StorageTab.home
-                    ? [
-                        BoxShadow(
-                          color: const Color(
-                            0xFF2563EB,
-                          ).withValues(alpha: 0.25),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: Center(
-                      child: Icon(
-                        LucideIcons.home,
-                        size: 16,
-                        color: _activeTab == _StorageTab.home
-                            ? Colors.white
-                            : _textBody,
+      child: _buildSidebarNavList(closeDrawerOnSelect: false),
+    );
+  }
+
+  Widget _buildSidebarDrawer({
+    required double screenWidth,
+    required String shortUser,
+  }) {
+    final double drawerWidth = math.min(264.0, screenWidth * 0.78);
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        width: drawerWidth,
+        decoration: BoxDecoration(
+          color: _bgSurface,
+          border: Border(right: BorderSide(color: _borderColor, width: 1.0)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: _isDark ? 0.45 : 0.16),
+              blurRadius: 24,
+              offset: const Offset(4, 0),
+            ),
+          ],
+        ),
+        child: SafeArea(
+          right: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Drawer Brand Header matching Image 2 (BETA / STORAGE ECOSYSTEM)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 18, 12, 12),
+                child: Row(
+                  children: [
+                    _buildBetaHeaderLogo(size: 32),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'BETA',
+                            style: GoogleFonts.inter(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: _textPrimary,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          Text(
+                            'STORAGE ECOSYSTEM',
+                            style: GoogleFonts.inter(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w600,
+                              color: _textMuted,
+                              letterSpacing: 0.7,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
                     ),
+                    IconButton(
+                      icon: Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: _textSecondary,
+                      ),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
+                      tooltip: 'Close menu',
+                      onPressed: () =>
+                          setState(() => _isSidebarDrawerOpen = false),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Shared Sidebar Navigation Items
+              Expanded(
+                child: _buildSidebarNavList(closeDrawerOnSelect: true),
+              ),
+
+              // Account Footer Section matching Image 2
+              Divider(height: 1, color: _borderColor),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildSidebarSectionHeader('ACCOUNT'),
+                    const SizedBox(height: 4),
+                    InkWell(
+                      onTap: () {
+                        setState(() => _isSidebarDrawerOpen = false);
+                        final active = ref.read(activeAccountProvider);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Signing out of ${active.email}...',
+                              style: GoogleFonts.inter(),
+                            ),
+                            backgroundColor: _textBody,
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                        if (widget.onBack != null) {
+                          widget.onBack!();
+                        } else if (Navigator.of(context).canPop()) {
+                          Navigator.of(context).pop();
+                        } else {
+                          Navigator.of(context).maybePop();
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(10),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 9,
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              LucideIcons.logOut,
+                              size: 16,
+                              color: Color(0xFFEF4444),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Sign Out ($shortUser)',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFFEF4444),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSidebarNavList({required bool closeDrawerOnSelect}) {
+    void selectTab(_StorageTab tab) {
+      setState(() {
+        _activeTab = tab;
+        if (closeDrawerOnSelect) {
+          _isSidebarDrawerOpen = false;
+        }
+      });
+    }
+
+    return ListView(
+      physics: const BouncingScrollPhysics(),
+      padding: EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: closeDrawerOnSelect ? 8 : 18,
+      ),
+      children: [
+        // Home
+        InkWell(
+          onTap: () => selectTab(_StorageTab.home),
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: _activeTab == _StorageTab.home
+                  ? const Color(0xFF2563EB)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: _activeTab == _StorageTab.home
+                  ? [
+                      BoxShadow(
+                        color: const Color(
+                          0xFF2563EB,
+                        ).withValues(alpha: 0.25),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: Center(
+                    child: Icon(
+                      LucideIcons.home,
+                      size: 16,
+                      color: _activeTab == _StorageTab.home
+                          ? Colors.white
+                          : _textBody,
+                    ),
                   ),
-                  const SizedBox(width: 12),
-                  Text(
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
                     'Home',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       fontWeight: _activeTab == _StorageTab.home
@@ -933,67 +1163,74 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           : _textPrimary,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
+        ),
 
-          const SizedBox(height: 18),
-          _buildSidebarSectionHeader('APPLICATION STORAGE'),
-          const SizedBox(height: 6),
+        const SizedBox(height: 18),
+        _buildSidebarSectionHeader('APPLICATION STORAGE'),
+        const SizedBox(height: 6),
 
-          _buildSidebarItem(
-            tab: _StorageTab.bnxMail,
-            iconBuilder: (isSelected) => _buildAppIcon(
-              'BNX Mail',
-              size: 18,
-              tintColor: isSelected ? Colors.white : null,
-            ),
-            title: 'BNX Mail',
+        _buildSidebarItem(
+          tab: _StorageTab.bnxMail,
+          onSelect: () => selectTab(_StorageTab.bnxMail),
+          iconBuilder: (isSelected) => _buildAppIcon(
+            'BNX Mail',
+            size: 18,
+            tintColor: isSelected ? Colors.white : null,
           ),
-          _buildSidebarItem(
-            tab: _StorageTab.cliks,
-            iconBuilder: (isSelected) => _buildAppIcon('Cliks', size: 18),
-            title: 'Cliks',
-          ),
-          _buildSidebarItem(
-            tab: _StorageTab.cliksBusiness,
-            iconBuilder: (isSelected) =>
-                _buildAppIcon('Cliks Business', size: 18),
-            title: 'Cliks Business',
-          ),
+          title: 'BNX Mail',
+        ),
+        _buildSidebarItem(
+          tab: _StorageTab.cliks,
+          onSelect: () => selectTab(_StorageTab.cliks),
+          iconBuilder: (isSelected) => _buildAppIcon('Cliks', size: 18),
+          title: 'Cliks',
+        ),
+        _buildSidebarItem(
+          tab: _StorageTab.cliksBusiness,
+          onSelect: () => selectTab(_StorageTab.cliksBusiness),
+          iconBuilder: (isSelected) =>
+              _buildAppIcon('Cliks Business', size: 18),
+          title: 'Cliks Business',
+        ),
 
-          const SizedBox(height: 18),
-          _buildSidebarSectionHeader('STORAGE MANAGEMENT'),
-          const SizedBox(height: 6),
+        const SizedBox(height: 18),
+        _buildSidebarSectionHeader('STORAGE MANAGEMENT'),
+        const SizedBox(height: 6),
 
-          _buildSidebarItem(
-            tab: _StorageTab.storageUsage,
-            icon: LucideIcons.barChart2,
-            title: 'Storage Usage',
-          ),
-          _buildSidebarItem(
-            tab: _StorageTab.recycleBin,
-            icon: LucideIcons.trash2,
-            title: 'Recycle Bin',
-          ),
-          _buildSidebarItem(
-            tab: _StorageTab.manageApps,
-            icon: LucideIcons.layoutGrid,
-            title: 'Manage Apps',
-          ),
+        _buildSidebarItem(
+          tab: _StorageTab.storageUsage,
+          onSelect: () => selectTab(_StorageTab.storageUsage),
+          icon: LucideIcons.barChart2,
+          title: 'Storage Usage',
+        ),
+        _buildSidebarItem(
+          tab: _StorageTab.recycleBin,
+          onSelect: () => selectTab(_StorageTab.recycleBin),
+          icon: LucideIcons.trash2,
+          title: 'Recycle Bin',
+        ),
+        _buildSidebarItem(
+          tab: _StorageTab.manageApps,
+          onSelect: () => selectTab(_StorageTab.manageApps),
+          icon: LucideIcons.layoutGrid,
+          title: 'Manage Apps',
+        ),
 
-          const SizedBox(height: 18),
-          _buildSidebarSectionHeader('SYSTEM'),
-          const SizedBox(height: 6),
+        const SizedBox(height: 18),
+        _buildSidebarSectionHeader('SYSTEM'),
+        const SizedBox(height: 6),
 
-          _buildSidebarItem(
-            tab: _StorageTab.settings,
-            icon: LucideIcons.settings,
-            title: 'Settings',
-          ),
-        ],
-      ),
+        _buildSidebarItem(
+          tab: _StorageTab.settings,
+          onSelect: () => selectTab(_StorageTab.settings),
+          icon: LucideIcons.settings,
+          title: 'Settings',
+        ),
+      ],
     );
   }
 
@@ -1019,13 +1256,14 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
     Widget Function(bool isSelected)? iconBuilder,
     required String title,
     Color? customIconColor,
+    VoidCallback? onSelect,
   }) {
     final isSelected = _activeTab == tab;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: InkWell(
-        onTap: () => setState(() => _activeTab = tab),
+        onTap: onSelect ?? () => setState(() => _activeTab = tab),
         borderRadius: BorderRadius.circular(10),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
@@ -2309,7 +2547,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final bool isNarrow = isMobile || constraints.maxWidth < 780;
+        final double w = constraints.maxWidth;
+        final bool isNarrow = isMobile || w < 600;
+        final bool isTwoCol = !isNarrow && w < 900;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -2322,7 +2562,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               usedPercentageIntStr: usedPercentageIntStr,
               isMobile: isNarrow,
             ),
-            SizedBox(height: isNarrow ? 22 : 32),
+            SizedBox(height: isNarrow ? 22 : 28),
 
             // ─── 2. APPLICATION STORAGE SECTION ───
             Column(
@@ -2349,79 +2589,80 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             ),
             const SizedBox(height: 18),
 
-            // 3 App Cards (Column on narrow, Row on wide desktop)
-            if (isNarrow)
-              Column(
-                children: [
-                  appCardBnx,
-                  const SizedBox(height: 14),
-                  appCardCliks,
-                  const SizedBox(height: 14),
-                  appCardCliksBiz,
-                ],
-              )
-            else
-              Row(
-                children: [
-                  Expanded(child: appCardBnx),
-                  const SizedBox(width: 18),
-                  Expanded(child: appCardCliks),
-                  const SizedBox(width: 18),
-                  Expanded(child: appCardCliksBiz),
-                ],
-              ),
+            // 3 App Cards (1-col narrow, 2-col medium/minimized, 3-col wide desktop)
+            _buildResponsiveCardGrid(
+              cards: [appCardBnx, appCardCliks, appCardCliksBiz],
+              isNarrow: isNarrow,
+              isTwoCol: isTwoCol,
+            ),
             SizedBox(height: isNarrow ? 20 : 28),
 
             // ─── 3. LOWER TRIO: STORAGE DISTRIBUTION, STORAGE BY CATEGORY, STORAGE HEALTH ───
-            if (_showStorageAlerts) ...[
-              if (isNarrow)
-                Column(
-                  children: [
-                    trioCard1,
-                    const SizedBox(height: 16),
-                    trioCard2,
-                    const SizedBox(height: 16),
-                    trioCard3,
-                  ],
-                )
-              else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: trioCard1),
-                    const SizedBox(width: 18),
-                    Expanded(child: trioCard2),
-                    const SizedBox(width: 18),
-                    Expanded(child: trioCard3),
-                  ],
-                ),
-              SizedBox(height: isNarrow ? 20 : 28),
-            ] else ...[
-              if (isNarrow)
-                Column(
-                  children: [
-                    trioCard1,
-                    const SizedBox(height: 16),
-                    trioCard2,
-                  ],
-                )
-              else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: trioCard1),
-                    const SizedBox(width: 18),
-                    Expanded(child: trioCard2),
-                  ],
-                ),
-              SizedBox(height: isNarrow ? 20 : 28),
-            ],
+            _buildResponsiveCardGrid(
+              cards: _showStorageAlerts
+                  ? [trioCard1, trioCard2, trioCard3]
+                  : [trioCard1, trioCard2],
+              isNarrow: isNarrow,
+              isTwoCol: isTwoCol,
+              crossAxisAlignment: CrossAxisAlignment.start,
+            ),
+            SizedBox(height: isNarrow ? 20 : 28),
 
             // ─── 4. RECENT ACTIVITY (FULL WIDTH CARD) ───
             if (_showRecentActivity) _buildRecentActivityCard(),
           ],
         );
       },
+    );
+  }
+
+  /// Renders [cards] in 1 column (narrow), 2-column grid (resized window), or 3-column row.
+  Widget _buildResponsiveCardGrid({
+    required List<Widget> cards,
+    required bool isNarrow,
+    required bool isTwoCol,
+    CrossAxisAlignment crossAxisAlignment = CrossAxisAlignment.center,
+  }) {
+    if (isNarrow) {
+      return Column(
+        children: [
+          for (int i = 0; i < cards.length; i++) ...[
+            if (i > 0) const SizedBox(height: 14),
+            cards[i],
+          ],
+        ],
+      );
+    }
+
+    if (isTwoCol) {
+      final rows = <Widget>[];
+      for (int i = 0; i < cards.length; i += 2) {
+        final hasSecond = i + 1 < cards.length;
+        if (i > 0) rows.add(const SizedBox(height: 16));
+        rows.add(
+          Row(
+            crossAxisAlignment: crossAxisAlignment,
+            children: [
+              Expanded(child: cards[i]),
+              const SizedBox(width: 16),
+              Expanded(
+                child: hasSecond ? cards[i + 1] : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        );
+      }
+      return Column(children: rows);
+    }
+
+    return Row(
+      crossAxisAlignment: crossAxisAlignment,
+      children: [
+        for (int i = 0; i < cards.length; i++) ...[
+          if (i > 0) const SizedBox(width: 18),
+          Expanded(child: cards[i]),
+        ],
+      ],
     );
   }
 
@@ -2437,7 +2678,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
   }) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final bool shouldStack = isMobile || constraints.maxWidth < 680;
+        final bool shouldStack = isMobile || constraints.maxWidth < 600;
         if (shouldStack) {
           return Container(
         width: double.infinity,
@@ -2582,42 +2823,52 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'TOTAL ECOSYSTEM STORAGE',
-                      style: GoogleFonts.inter(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
-                        color: _textSecondary,
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'TOTAL ECOSYSTEM STORAGE',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.5,
+                          color: _textSecondary,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      usedGbStr, // e.g. "0.01 GB"
-                      style: GoogleFonts.inter(
-                        fontSize: 38,
-                        fontWeight: FontWeight.w900,
-                        color: const Color(0xFF2563EB),
-                        letterSpacing: -1.0,
+                      const SizedBox(height: 6),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          usedGbStr, // e.g. "0.01 GB"
+                          style: GoogleFonts.inter(
+                            fontSize: 38,
+                            fontWeight: FontWeight.w900,
+                            color: const Color(0xFF2563EB),
+                            letterSpacing: -1.0,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'of $totalGbStr Used',
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: _textSecondary,
+                      const SizedBox(height: 3),
+                      Text(
+                        'of $totalGbStr Used',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: _textSecondary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 if (_showUsagePercentage) ...[
-                  const SizedBox(width: 28),
+                  SizedBox(width: constraints.maxWidth < 800 ? 14 : 28),
 
                   // Circular percentage badge "0% USED"
                   Container(
@@ -3149,7 +3400,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final bool shouldStack = isMobile || constraints.maxWidth < 290;
+        final bool shouldStack = isMobile || constraints.maxWidth < 310;
 
         return Container(
           padding: const EdgeInsets.all(22),
@@ -4068,15 +4319,19 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          (isLoading || isError || quota == null)
-                              ? 'Loading...'
-                              : quota.usedFormatted,
-                          style: GoogleFonts.inter(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: const Color(0xFF2563EB),
-                            letterSpacing: -0.4,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            (isLoading || isError || quota == null)
+                                ? 'Loading...'
+                                : quota.usedFormatted,
+                            style: GoogleFonts.inter(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              color: const Color(0xFF2563EB),
+                              letterSpacing: -0.4,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -4094,6 +4349,8 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           (isLoading || isError || quota == null)
                               ? 'Calculating...'
                               : '${quota.percentageFormatted} Used',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
@@ -4103,26 +4360,33 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       ],
                     ),
                   ),
+                  const SizedBox(width: 10),
 
                   // Stat 2: AVAILABLE
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          (isLoading || isError || quota == null)
-                              ? 'Loading...'
-                              : quota.availableFormatted,
-                          style: GoogleFonts.inter(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: const Color(0xFF10B981),
-                            letterSpacing: -0.4,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            (isLoading || isError || quota == null)
+                                ? 'Loading...'
+                                : quota.availableFormatted,
+                            style: GoogleFonts.inter(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              color: const Color(0xFF10B981),
+                              letterSpacing: -0.4,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'AVAILABLE',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w700,
@@ -4133,26 +4397,33 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       ],
                     ),
                   ),
+                  const SizedBox(width: 10),
 
                   // Stat 3: TOTAL CAPACITY
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          (isLoading || isError || quota == null)
-                              ? 'Loading...'
-                              : quota.limitFormatted,
-                          style: GoogleFonts.inter(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: _textPrimary,
-                            letterSpacing: -0.4,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            (isLoading || isError || quota == null)
+                                ? 'Loading...'
+                                : quota.limitFormatted,
+                            style: GoogleFonts.inter(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              color: _textPrimary,
+                              letterSpacing: -0.4,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'TOTAL CAPACITY',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w700,
@@ -4163,6 +4434,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       ],
                     ),
                   ),
+                  const SizedBox(width: 10),
 
                   // Stat 4: Dynamic Status
                   Expanded(
@@ -4182,17 +4454,23 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                               ),
                             ),
                             const SizedBox(width: 5),
-                            Text(
-                              (isLoading || isError || quota == null)
-                                  ? 'Updating'
-                                  : quota.status,
-                              style: GoogleFonts.inter(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w900,
-                                color: (isLoading || isError || quota == null)
-                                    ? _textMuted
-                                    : quota.statusColor,
-                                letterSpacing: -0.4,
+                            Expanded(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  (isLoading || isError || quota == null)
+                                      ? 'Updating'
+                                      : quota.status,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w900,
+                                    color: (isLoading || isError || quota == null)
+                                        ? _textMuted
+                                        : quota.statusColor,
+                                    letterSpacing: -0.4,
+                                  ),
+                                ),
                               ),
                             ),
                           ],
@@ -4530,12 +4808,15 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Text(
-                  percent,
-                  style: GoogleFonts.inter(
-                    fontSize: isMobile ? 11.5 : 13,
-                    fontWeight: FontWeight.w600,
-                    color: _textSecondary,
+                Flexible(
+                  child: Text(
+                    percent,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: isMobile ? 11.5 : 13,
+                      fontWeight: FontWeight.w600,
+                      color: _textSecondary,
+                    ),
                   ),
                 ),
                 SizedBox(width: isMobile ? 6 : 10),
@@ -6743,20 +7024,31 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               title: 'Bnx mail',
               iconWidget: _buildBnxMailLogo(size: 22),
               iconBgColor: _tintBlueBg,
-              onTap: () => setState(() => _activeTab = _StorageTab.bnxMail),
+              externalUrl: MacOsStoragePage.bnxMailWebUrl,
+              onTap: () => _openExternalAppUrl(
+                MacOsStoragePage.bnxMailWebUrl,
+                'BNX Mail',
+              ),
             );
             final cardCliks = _buildConnectedAppCard(
               title: 'Cliks',
               iconWidget: _buildCliksLogo(size: 20),
               iconBgColor: _tintGreenBg,
-              onTap: () => setState(() => _activeTab = _StorageTab.cliks),
+              externalUrl: MacOsStoragePage.cliksWebUrl,
+              onTap: () => _openExternalAppUrl(
+                MacOsStoragePage.cliksWebUrl,
+                'Cliks',
+              ),
             );
             final cardCliksBiz = _buildConnectedAppCard(
               title: 'Cliks Business',
               iconWidget: _buildCliksBusinessLogo(size: 20),
               iconBgColor: _tintGreenBg,
-              onTap: () =>
-                  setState(() => _activeTab = _StorageTab.cliksBusiness),
+              externalUrl: MacOsStoragePage.cliksBusinessWebUrl,
+              onTap: () => _openExternalAppUrl(
+                MacOsStoragePage.cliksBusinessWebUrl,
+                'Cliks Business',
+              ),
             );
 
             if (isNarrow) {
@@ -6852,9 +7144,10 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
     IconData? icon,
     Color? iconColor,
     required Color iconBgColor,
+    String? externalUrl,
     required VoidCallback onTap,
   }) {
-    return InkWell(
+    final card = InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: Container(
@@ -6891,6 +7184,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             Expanded(
               child: Text(
                 title,
+                overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
@@ -6906,6 +7200,13 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           ],
         ),
       ),
+    );
+    if (externalUrl == null || externalUrl.isEmpty) {
+      return card;
+    }
+    return Tooltip(
+      message: externalUrl,
+      child: card,
     );
   }
 
@@ -7693,34 +7994,42 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 : Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Theme',
-                        style: GoogleFonts.inter(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.bold,
-                          color: _textPrimary,
+                      Expanded(
+                        child: Text(
+                          'Theme',
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.bold,
+                            color: _textPrimary,
+                          ),
                         ),
                       ),
-                      Row(
-                        children: [
-                          _buildRadioChoice(
-                            label: 'Light',
-                            isSelected: _selectedTheme == 'Light',
-                            onTap: () => _applyTheme('Light'),
-                          ),
-                          const SizedBox(width: 16),
-                          _buildRadioChoice(
-                            label: 'System',
-                            isSelected: _selectedTheme == 'System',
-                            onTap: () => _applyTheme('System'),
-                          ),
-                          const SizedBox(width: 16),
-                          _buildRadioChoice(
-                            label: 'Dark',
-                            isSelected: _selectedTheme == 'Dark',
-                            onTap: () => _applyTheme('Dark'),
-                          ),
-                        ],
+                      const SizedBox(width: 8),
+                      Flexible(
+                        flex: 2,
+                        child: Wrap(
+                          alignment: WrapAlignment.end,
+                          spacing: 12,
+                          runSpacing: 8,
+                          children: [
+                            _buildRadioChoice(
+                              label: 'Light',
+                              isSelected: _selectedTheme == 'Light',
+                              onTap: () => _applyTheme('Light'),
+                            ),
+                            _buildRadioChoice(
+                              label: 'System',
+                              isSelected: _selectedTheme == 'System',
+                              onTap: () => _applyTheme('System'),
+                            ),
+                            _buildRadioChoice(
+                              label: 'Dark',
+                              isSelected: _selectedTheme == 'Dark',
+                              onTap: () => _applyTheme('Dark'),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),

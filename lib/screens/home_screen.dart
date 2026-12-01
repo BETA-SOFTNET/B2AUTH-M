@@ -28,7 +28,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 1; // Default to MFA page to showcase it
   final GlobalKey _avatarKey = GlobalKey();
-  
+
   List<String> _searchResults = [];
   bool _isSearching = false;
   String _lastSearchQuery = '';
@@ -41,10 +41,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final settings = context.read<SettingsProvider>();
     _selectedIndex = settings.defaultHomepage == 'authenticator' ? 0 : 1;
     _pages = [
-      DashboardPage(onSwitchTab: (index) => setState(() => _selectedIndex = index)),
+      DashboardPage(
+        onSwitchTab: (index) => setState(() => _selectedIndex = index),
+      ),
       MfaPage(onSwitchTab: (index) => setState(() => _selectedIndex = index)),
-      SecurityPage(onSwitchTab: (index) => setState(() => _selectedIndex = index)),
-      SettingsPage(onSwitchTab: (index) => setState(() => _selectedIndex = index)),
+      SecurityPage(
+        onSwitchTab: (index) => setState(() => _selectedIndex = index),
+      ),
+      SettingsPage(
+        onSwitchTab: (index) => setState(() => _selectedIndex = index),
+      ),
       const NotificationsPage(),
     ];
 
@@ -52,10 +58,16 @@ class _HomeScreenState extends State<HomeScreen> {
       final accProvider = context.read<AccountProvider>();
       final selected = accProvider.selectedAccount;
       final selectedEmail = selected?.email.trim().toLowerCase() ?? '';
-      final token = selected?.token ??
-          (selectedEmail.isNotEmpty ? LocalStorageService.getString('token_$selectedEmail') : null) ??
-          (selected != null ? LocalStorageService.getAccountToken(selected.id) : null) ??
-          LocalStorageService.getString('access_token') ?? '';
+      final token =
+          selected?.token ??
+          (selectedEmail.isNotEmpty
+              ? LocalStorageService.getString('token_$selectedEmail')
+              : null) ??
+          (selected != null
+              ? LocalStorageService.getAccountToken(selected.id)
+              : null) ??
+          LocalStorageService.getString('access_token') ??
+          '';
       if (token.isNotEmpty) {
         accProvider.fetchProfileFromApi(token, targetAccountId: selected?.id);
       }
@@ -63,7 +75,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showProfileOverlay() {
-    final RenderBox renderBox = _avatarKey.currentContext!.findRenderObject() as RenderBox;
+    final RenderBox renderBox =
+        _avatarKey.currentContext!.findRenderObject() as RenderBox;
     final offset = renderBox.localToGlobal(Offset.zero);
 
     showDialog(
@@ -115,14 +128,19 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildTopBar(Color accentColor) {
     final accountProvider = context.watch<AccountProvider>();
     final notificationProvider = context.watch<NotificationProvider>();
-    final unreadCount = notificationProvider.notifications.where((n) => !n.isRead).length;
+    final unreadCount = notificationProvider.notifications
+        .where((n) => !n.isRead)
+        .length;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border(
-          bottom: BorderSide(color: AppColors.border.withValues(alpha: 0.75), width: 1),
+          bottom: BorderSide(
+            color: AppColors.border.withValues(alpha: 0.75),
+            width: 1,
+          ),
         ),
       ),
       child: Column(
@@ -145,8 +163,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Image.asset(
                       'assets/Auth_img.png',
                       fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) =>
-                          Icon(Icons.shield_outlined, color: accentColor, size: 24),
+                      errorBuilder: (context, error, stackTrace) => Icon(
+                        Icons.shield_outlined,
+                        color: accentColor,
+                        size: 24,
+                      ),
                     ),
                   ),
                 ),
@@ -188,8 +209,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     alignment: Alignment.center,
                     children: [
                       Icon(
-                        _selectedIndex == 4 ? Icons.notifications : Icons.notifications_none_outlined,
-                        color: _selectedIndex == 4 ? accentColor : AppColors.textSecondary,
+                        _selectedIndex == 4
+                            ? Icons.notifications
+                            : Icons.notifications_none_outlined,
+                        color: _selectedIndex == 4
+                            ? accentColor
+                            : AppColors.textSecondary,
                         size: 20,
                       ),
                       if (unreadCount > 0)
@@ -202,7 +227,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             decoration: BoxDecoration(
                               color: AppColors.error,
                               shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 1.2),
+                              border: Border.all(
+                                color: Colors.white,
+                                width: 1.2,
+                              ),
                             ),
                           ),
                         ),
@@ -220,9 +248,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     border: Border.all(color: AppColors.border, width: 1),
                   ),
                   child: ProfileAvatar(
-                    letter: accountProvider.selectedAccount?.avatarLetter ?? 'R',
+                    letter:
+                        accountProvider.selectedAccount?.avatarLetter ?? 'R',
                     imageUrl: accountProvider.selectedAccount?.avatarUrl,
-                    imagePath: accountProvider.selectedAccount?.profileImagePath,
+                    imagePath:
+                        accountProvider.selectedAccount?.profileImagePath,
                     size: 34,
                   ),
                 ),
@@ -238,21 +268,29 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool _isLocating = false;
 
-  Future<void> _detectAndSetLocation(Color accentColor, AccountProvider provider) async {
+  Future<void> _detectAndSetLocation(
+    Color accentColor,
+    AccountProvider provider,
+  ) async {
     setState(() => _isLocating = true);
     try {
-      final locationProvider = Provider.of<LocationProvider>(context, listen: false);
+      final locationProvider = Provider.of<LocationProvider>(
+        context,
+        listen: false,
+      );
       await locationProvider.detectGPSLocation();
-      
+
       if (!mounted) return;
 
       if (locationProvider.errorMessage != null) {
         throw Exception(locationProvider.errorMessage);
       }
-      
+
       final loc = locationProvider.location;
       if (loc != null) {
-        String resolvedLocation = loc.zip.isNotEmpty ? '${loc.city}, ${loc.zip}' : loc.city;
+        String resolvedLocation = loc.zip.isNotEmpty
+            ? '${loc.city}, ${loc.zip}'
+            : loc.city;
         provider.updateLocation(resolvedLocation);
         ScaffoldMessenger.of(context).clearSnackBars();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -291,7 +329,7 @@ class _HomeScreenState extends State<HomeScreen> {
       });
       return;
     }
-    
+
     setModalState(() {
       _isSearching = true;
       _lastSearchQuery = query;
@@ -299,28 +337,34 @@ class _HomeScreenState extends State<HomeScreen> {
 
     try {
       final client = HttpClient();
-      final uri = Uri.parse('https://nominatim.openstreetmap.org/search?q=${Uri.encodeComponent(query)}&format=json&addressdetails=1&limit=5');
+      final uri = Uri.parse(
+        'https://nominatim.openstreetmap.org/search?q=${Uri.encodeComponent(query)}&format=json&addressdetails=1&limit=5',
+      );
       final request = await client.getUrl(uri);
-      request.headers.set('User-Agent', 'B2AuthApp/1.0 (contact@b2auth.com) MobileGeolocator');
-      
+      request.headers.set(
+        'User-Agent',
+        'B2AuthApp/1.0 (contact@b2auth.com) MobileGeolocator',
+      );
+
       final response = await request.close();
       if (response.statusCode == 200) {
         final responseBody = await response.transform(utf8.decoder).join();
         final List<dynamic> data = json.decode(responseBody);
-        
+
         final List<String> results = [];
         for (var item in data) {
           final address = item['address'] ?? {};
-          String name = address['neighbourhood'] ?? 
-                        address['suburb'] ?? 
-                        address['village'] ?? 
-                        address['town'] ?? 
-                        address['city'] ?? 
-                        address['county'] ?? 
-                        address['state'] ?? 
-                        address['country'] ?? 
-                        '';
-          
+          String name =
+              address['neighbourhood'] ??
+              address['suburb'] ??
+              address['village'] ??
+              address['town'] ??
+              address['city'] ??
+              address['county'] ??
+              address['state'] ??
+              address['country'] ??
+              '';
+
           if (name.isEmpty) {
             final displayName = item['display_name'] ?? '';
             if (displayName.isNotEmpty) {
@@ -328,9 +372,9 @@ class _HomeScreenState extends State<HomeScreen> {
               name = parts.first.trim();
             }
           }
-          
+
           final postcode = address['postcode'] ?? '';
-          
+
           if (name.isNotEmpty) {
             final formatted = postcode.isNotEmpty ? '$name, $postcode' : name;
             if (!results.contains(formatted)) {
@@ -338,7 +382,7 @@ class _HomeScreenState extends State<HomeScreen> {
             }
           }
         }
-        
+
         if (query == _lastSearchQuery) {
           setModalState(() {
             _searchResults = results;
@@ -358,8 +402,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Widget _buildLocationPill(Color accentColor, AccountProvider accountProvider) {
-    final location = accountProvider.selectedAccount?.location ?? 'Set Location';
+  Widget _buildLocationPill(
+    Color accentColor,
+    AccountProvider accountProvider,
+  ) {
+    final location =
+        accountProvider.selectedAccount?.location ?? 'Set Location';
     return GestureDetector(
       onTap: () => _showLocationSelector(context, accentColor, accountProvider),
       child: Container(
@@ -367,7 +415,10 @@ class _HomeScreenState extends State<HomeScreen> {
         decoration: BoxDecoration(
           color: accentColor.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: accentColor.withValues(alpha: 0.3), width: 1),
+          border: Border.all(
+            color: accentColor.withValues(alpha: 0.3),
+            width: 1,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -403,9 +454,19 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _showLocationSelector(BuildContext context, Color accentColor, AccountProvider accountProvider) {
+  void _showLocationSelector(
+    BuildContext context,
+    Color accentColor,
+    AccountProvider accountProvider,
+  ) {
     final searchController = TextEditingController();
-    final popularPlaces = ['New York', 'London', 'Tokyo', 'Paris', 'Manavalanagar, 602002'];
+    final popularPlaces = [
+      'New York',
+      'London',
+      'Tokyo',
+      'Paris',
+      'Manavalanagar, 602002',
+    ];
 
     showModalBottomSheet(
       context: context,
@@ -428,100 +489,160 @@ class _HomeScreenState extends State<HomeScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                  const Text('Select Location', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 16),
-                  
-                  // Search Field
-                  TextField(
-                    controller: searchController,
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search),
-                      hintText: 'Search city or place...',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                    const Text(
+                      'Select Location',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                    onChanged: (val) {
-                      _searchPlaces(val, setModalState);
-                    },
-                  ),
-                  const SizedBox(height: 20),
-                  
-                  // Use Current Location
-                  Material(
-                    color: Colors.transparent,
-                    child: ListTile(
-                      leading: Icon(Icons.gps_fixed, color: accentColor),
-                      title: const Text('Use Current Location', style: TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: const Text('GPS Active', style: TextStyle(fontSize: 11)),
-                      trailing: _isLocating
-                          ? SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                                valueColor: AlwaysStoppedAnimation<Color>(accentColor),
-                              ),
-                            )
-                          : const Icon(Icons.arrow_forward_ios, size: 14),
-                      onTap: () async {
-                        ScaffoldMessenger.of(context).clearSnackBars();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: const Row(
-                              children: [
-                                SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                                  ),
-                                ),
-                                SizedBox(width: 16),
-                                Text('Detecting GPS location...'),
-                              ],
-                            ),
-                            behavior: SnackBarBehavior.floating,
-                            backgroundColor: accentColor,
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
-                        await _detectAndSetLocation(accentColor, accountProvider);
+                    const SizedBox(height: 16),
+
+                    // Search Field
+                    TextField(
+                      controller: searchController,
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search),
+                        hintText: 'Search city or place...',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                      ),
+                      onChanged: (val) {
+                        _searchPlaces(val, setModalState);
                       },
                     ),
-                  ),
-                  const Divider(),
+                    const SizedBox(height: 20),
 
-                  // If searching is active, render search states
-                  if (searchController.text.trim().isNotEmpty) ...[
-                    if (_isSearching)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 24.0),
-                        child: Center(
-                          child: CircularProgressIndicator(),
+                    // Use Current Location
+                    Material(
+                      color: Colors.transparent,
+                      child: ListTile(
+                        leading: Icon(Icons.gps_fixed, color: accentColor),
+                        title: const Text(
+                          'Use Current Location',
+                          style: TextStyle(fontWeight: FontWeight.bold),
                         ),
-                      )
-                    else if (_searchResults.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 24.0),
-                        child: Center(
-                          child: Text(
-                            "Place doesn't exist",
-                            style: TextStyle(
-                              color: AppColors.error,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
+                        subtitle: const Text(
+                          'GPS Active',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                        trailing: _isLocating
+                            ? SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    accentColor,
+                                  ),
+                                ),
+                              )
+                            : const Icon(Icons.arrow_forward_ios, size: 14),
+                        onTap: () async {
+                          ScaffoldMessenger.of(context).clearSnackBars();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: const Row(
+                                children: [
+                                  SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                  SizedBox(width: 16),
+                                  Text('Detecting GPS location...'),
+                                ],
+                              ),
+                              behavior: SnackBarBehavior.floating,
+                              backgroundColor: accentColor,
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                          await _detectAndSetLocation(
+                            accentColor,
+                            accountProvider,
+                          );
+                        },
+                      ),
+                    ),
+                    const Divider(),
+
+                    // If searching is active, render search states
+                    if (searchController.text.trim().isNotEmpty) ...[
+                      if (_isSearching)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 24.0),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else if (_searchResults.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 24.0),
+                          child: Center(
+                            child: Text(
+                              "Place doesn't exist",
+                              style: TextStyle(
+                                color: AppColors.error,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
                             ),
                           ),
+                        )
+                      else
+                        ..._searchResults.map((place) {
+                          final isCurrent =
+                              accountProvider.selectedAccount?.location ==
+                              place;
+                          return ListTile(
+                            leading: const Icon(Icons.location_on_outlined),
+                            title: Text(place),
+                            trailing: isCurrent
+                                ? Icon(Icons.check, color: accentColor)
+                                : null,
+                            onTap: () {
+                              accountProvider.updateLocation(place);
+                              Navigator.pop(context);
+                              ScaffoldMessenger.of(context).clearSnackBars();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Location updated to $place'),
+                                  behavior: SnackBarBehavior.floating,
+                                  backgroundColor: accentColor,
+                                ),
+                              );
+                            },
+                          );
+                        }),
+                    ] else ...[
+                      // Default State (Not Searching): Show Use Current Location & Popular Places
+                      const Divider(),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8.0),
+                        child: Text(
+                          'Popular Places',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textSecondary,
+                            fontSize: 12,
+                          ),
                         ),
-                      )
-                    else
-                      ..._searchResults.map((place) {
-                        final isCurrent = accountProvider.selectedAccount?.location == place;
+                      ),
+                      ...popularPlaces.map((place) {
+                        final isCurrent =
+                            accountProvider.selectedAccount?.location == place;
                         return ListTile(
                           leading: const Icon(Icons.location_on_outlined),
                           title: Text(place),
-                          trailing: isCurrent ? Icon(Icons.check, color: accentColor) : null,
+                          trailing: isCurrent
+                              ? Icon(Icons.check, color: accentColor)
+                              : null,
                           onTap: () {
                             accountProvider.updateLocation(place);
                             Navigator.pop(context);
@@ -536,39 +657,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           },
                         );
                       }),
-                  ] else ...[
-                    // Default State (Not Searching): Show Use Current Location & Popular Places
-                    const Divider(),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8.0),
-                      child: Text('Popular Places', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textSecondary, fontSize: 12)),
-                    ),
-                    ...popularPlaces.map((place) {
-                      final isCurrent = accountProvider.selectedAccount?.location == place;
-                      return ListTile(
-                        leading: const Icon(Icons.location_on_outlined),
-                        title: Text(place),
-                        trailing: isCurrent ? Icon(Icons.check, color: accentColor) : null,
-                        onTap: () {
-                          accountProvider.updateLocation(place);
-                          Navigator.pop(context);
-                          ScaffoldMessenger.of(context).clearSnackBars();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Location updated to $place'),
-                              behavior: SnackBarBehavior.floating,
-                              backgroundColor: accentColor,
-                            ),
-                          );
-                        },
-                      );
-                    }),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
         );
       },
     );
@@ -594,17 +688,55 @@ class _HomeScreenState extends State<HomeScreen> {
         top: false,
         child: Row(
           children: [
-            Expanded(child: _buildNavItem(0, Icons.dashboard_outlined, Icons.dashboard_rounded, 'Dashboard', accentColor)),
-            Expanded(child: _buildNavItem(1, Icons.shield_outlined, Icons.shield_rounded, 'MFA', accentColor)),
-            Expanded(child: _buildNavItem(2, Icons.vpn_key_outlined, Icons.vpn_key_rounded, 'Security', accentColor)),
-            Expanded(child: _buildNavItem(3, Icons.settings_outlined, Icons.settings_rounded, 'Settings', accentColor)),
+            Expanded(
+              child: _buildNavItem(
+                0,
+                Icons.dashboard_outlined,
+                Icons.dashboard_rounded,
+                'Dashboard',
+                accentColor,
+              ),
+            ),
+            Expanded(
+              child: _buildNavItem(
+                1,
+                Icons.shield_outlined,
+                Icons.shield_rounded,
+                'MFA',
+                accentColor,
+              ),
+            ),
+            Expanded(
+              child: _buildNavItem(
+                2,
+                Icons.vpn_key_outlined,
+                Icons.vpn_key_rounded,
+                'Security',
+                accentColor,
+              ),
+            ),
+            Expanded(
+              child: _buildNavItem(
+                3,
+                Icons.settings_outlined,
+                Icons.settings_rounded,
+                'Settings',
+                accentColor,
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildNavItem(int index, IconData outlineIcon, IconData solidIcon, String label, Color accentColor) {
+  Widget _buildNavItem(
+    int index,
+    IconData outlineIcon,
+    IconData solidIcon,
+    String label,
+    Color accentColor,
+  ) {
     final bool isSelected = _selectedIndex == index;
     final Color color = isSelected ? accentColor : AppColors.textSecondary;
 
@@ -620,7 +752,9 @@ class _HomeScreenState extends State<HomeScreen> {
               duration: const Duration(milliseconds: 180),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
               decoration: BoxDecoration(
-                color: isSelected ? accentColor.withValues(alpha: 0.1) : Colors.transparent,
+                color: isSelected
+                    ? accentColor.withValues(alpha: 0.1)
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(

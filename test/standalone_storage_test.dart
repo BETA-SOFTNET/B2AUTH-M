@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,13 +10,31 @@ import 'package:b2auth/core/services/local_storage_service.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  late Directory tempStoreDir;
+
   setUpAll(() async {
+    tempStoreDir = await Directory.systemTemp.createTemp('b2auth_storage_test_');
+    await File('${tempStoreDir.path}/.bnx_local_store.json').writeAsString(
+      jsonEncode({
+        'bnx_user_settings_chandran123@bnxmail.com': jsonEncode({
+          'name': 'ravi kumar',
+        }),
+      }),
+    );
+    TokenService.debugBaseDirOverride = tempStoreDir;
     await LocalStorageService.init();
     await LocalStorageService.setString(
       'access_token',
       'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJyYXZpbmV3MjAwNEBibnhtYWlsLmNvbSIsImV4cCI6MTc5NTY3NTYxMX0.fake_sig',
     );
     await LocalStorageService.setString('active_email', 'ravinew2004@bnxmail.com');
+  });
+
+  tearDownAll(() async {
+    TokenService.debugBaseDirOverride = null;
+    if (tempStoreDir.existsSync()) {
+      await tempStoreDir.delete(recursive: true);
+    }
   });
 
   group('Standalone Storage Models & Repository Unit Tests', () {
@@ -72,6 +92,138 @@ void main() {
       expect(tokenA, 'token_user_a');
       expect(tokenB, 'token_user_b');
       expect(tokenA, isNot(equals(tokenB)));
+    });
+
+    test('TokenService externalTokenResolver resolves switched account token without bleeding', () async {
+      TokenService.externalTokenResolver = ([String? email]) async {
+        if (email == 'itsokletssee123@bnxmail.com') return 'host_tok_itsok';
+        if (email == 'chandran123@bnxmail.com') return 'host_tok_chandran';
+        return null;
+      };
+      addTearDown(() => TokenService.externalTokenResolver = null);
+
+      final resolvedItsok =
+          await TokenService.getAccessToken('itsokletssee123@bnxmail.com');
+      final resolvedUnknown =
+          await TokenService.getAccessToken('nobody@bnxmail.com');
+
+      expect(resolvedItsok, 'host_tok_itsok');
+      expect(resolvedUnknown, isNull);
+    });
+
+    test('ApiClient refreshes 401 token once across concurrent Storage and Vault requests', () async {
+      await TokenService.saveTokens(
+        accessToken: 'stale_access_token',
+        refreshToken: 'valid_refresh_token',
+        email: 'itsokletssee123@bnxmail.com',
+      );
+
+      final prevBaseUrl = ApiClient.baseUrl;
+      int refreshCalls = 0;
+      int quotaAttempts = 0;
+      int vaultAttempts = 0;
+
+      final prevOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      ApiClient.setBaseUrl('http://127.0.0.1:${server.port}');
+
+      server.listen((HttpRequest req) async {
+        final auth = req.headers.value('authorization') ?? '';
+        if (req.uri.path == '/api/auth/refresh' && req.method == 'POST') {
+          refreshCalls++;
+          final bodyStr = await utf8.decoder.bind(req).join();
+          final payload = jsonDecode(bodyStr) as Map<String, dynamic>;
+          if (payload['refreshToken'] == 'valid_refresh_token') {
+            req.response
+              ..statusCode = 200
+              ..headers.contentType = ContentType.json
+              ..write(jsonEncode({
+                'success': true,
+                'data': {
+                  'accessToken': 'fresh_access_token',
+                  'refreshToken': 'fresh_refresh_token',
+                },
+              }));
+          } else {
+            req.response.statusCode = 401;
+          }
+        } else if (req.uri.path == '/api/mail/storage-quota') {
+          quotaAttempts++;
+          if (auth == 'Bearer fresh_access_token') {
+            req.response
+              ..statusCode = 200
+              ..headers.contentType = ContentType.json
+              ..write(jsonEncode({
+                'success': true,
+                'data': {
+                  'email': 'itsokletssee123@bnxmail.com',
+                  'storageLimit': 5368709120,
+                  'storageUsed': 1048576,
+                  'storagePercentage': 0.02,
+                },
+              }));
+          } else {
+            req.response
+              ..statusCode = 401
+              ..headers.contentType = ContentType.json
+              ..write(jsonEncode({'message': 'Unauthorized'}));
+          }
+        } else if (req.uri.path == '/api/vault') {
+          vaultAttempts++;
+          if (auth == 'Bearer fresh_access_token') {
+            req.response
+              ..statusCode = 200
+              ..headers.contentType = ContentType.json
+              ..write(jsonEncode({
+                'success': true,
+                'data': [
+                  {
+                    'id': 77,
+                    'filename': 'mail_backup.zip',
+                    'contentType': 'application/zip',
+                    'size': 2048,
+                    'createdAt': '2026-12-01T10:00:00.000Z',
+                  }
+                ],
+              }));
+          } else {
+            req.response
+              ..statusCode = 401
+              ..headers.contentType = ContentType.json
+              ..write(jsonEncode({'message': 'Unauthorized'}));
+          }
+        } else {
+          req.response.statusCode = 404;
+        }
+        await req.response.close();
+      });
+
+      try {
+        final results = await Future.wait([
+          StorageRepository.fetchStorageQuota('itsokletssee123@bnxmail.com'),
+          VaultRepository.listVaultFiles('itsokletssee123@bnxmail.com'),
+        ]);
+
+        final quota = results[0] as StorageQuota;
+        final files = results[1] as List<VaultFile>;
+
+        expect(quota.email, 'itsokletssee123@bnxmail.com');
+        expect(quota.storageUsed, 1048576);
+        expect(files.length, 1);
+        expect(files.first.filename, 'mail_backup.zip');
+        expect(refreshCalls, 1);
+        expect(quotaAttempts, 2);
+        expect(vaultAttempts, 2);
+        expect(
+          await TokenService.getAccessToken('itsokletssee123@bnxmail.com'),
+          'fresh_access_token',
+        );
+      } finally {
+        ApiClient.setBaseUrl(prevBaseUrl);
+        HttpOverrides.global = prevOverrides;
+        await server.close(force: true);
+      }
     });
   });
 

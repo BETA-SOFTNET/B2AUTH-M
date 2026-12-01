@@ -16,6 +16,63 @@ class ApiClient {
   }
 
   static const Duration _timeout = Duration(seconds: 25);
+  static final Map<String, Future<bool>> _inFlightRefreshByEmail = {};
+
+  /// Attempts to refresh the access token for [accountEmail] via /api/auth/refresh.
+  /// Concurrent 401 calls for the same account share a single refresh request.
+  static Future<bool> refreshSession([String? accountEmail]) async {
+    final key = (accountEmail ?? '').trim().toLowerCase();
+    if (_inFlightRefreshByEmail.containsKey(key)) {
+      return _inFlightRefreshByEmail[key]!;
+    }
+    final future = _performRefresh(accountEmail);
+    _inFlightRefreshByEmail[key] = future;
+    try {
+      return await future;
+    } finally {
+      _inFlightRefreshByEmail.remove(key);
+    }
+  }
+
+  static Future<bool> _performRefresh([String? accountEmail]) async {
+    final refresh = await TokenService.getRefreshToken(accountEmail);
+    if (refresh == null || refresh.isEmpty) return false;
+    try {
+      final r = await http
+          .post(
+            Uri.parse('$baseUrl/api/auth/refresh'),
+            headers: const {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+            body: json.encode({'refreshToken': refresh}),
+          )
+          .timeout(_timeout);
+      if (r.statusCode == 200) {
+        final decoded = _parseBody(r);
+        final data = decoded is Map<String, dynamic>
+            ? (decoded['data'] is Map<String, dynamic>
+                  ? decoded['data'] as Map<String, dynamic>
+                  : decoded)
+            : <String, dynamic>{};
+        final newAccess = data['accessToken']?.toString() ?? '';
+        final newRefresh = data['refreshToken']?.toString() ?? refresh;
+        if (newAccess.isNotEmpty) {
+          final targetEmail =
+              (accountEmail != null && accountEmail.trim().isNotEmpty)
+              ? accountEmail.trim().toLowerCase()
+              : await TokenService.getUserEmail();
+          await TokenService.saveTokens(
+            accessToken: newAccess,
+            refreshToken: newRefresh,
+            email: targetEmail,
+          );
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
 
   static Future<Map<String, String>> _headers({
     bool auth = true,
@@ -77,6 +134,23 @@ class ApiClient {
     });
   }
 
+  static Future<http.Response> _sendWithRefreshRetry(
+    Future<http.Response> Function(Map<String, String> headers) send, {
+    required bool auth,
+    String? accountEmail,
+  }) async {
+    var headers = await _headers(auth: auth, accountEmail: accountEmail);
+    var response = await send(headers).timeout(_timeout);
+    if (response.statusCode == 401 && auth) {
+      final refreshed = await refreshSession(accountEmail);
+      if (refreshed) {
+        headers = await _headers(auth: auth, accountEmail: accountEmail);
+        response = await send(headers).timeout(_timeout);
+      }
+    }
+    return response;
+  }
+
   // ── GET ─────────────────────────────────────────────────────────────────
   static Future<Map<String, dynamic>> get(
     String path, {
@@ -85,8 +159,11 @@ class ApiClient {
     String? accountEmail,
   }) async {
     final uri = _buildUri(path, queryParams);
-    final headers = await _headers(auth: auth, accountEmail: accountEmail);
-    final response = await http.get(uri, headers: headers).timeout(_timeout);
+    final response = await _sendWithRefreshRetry(
+      (headers) => http.get(uri, headers: headers),
+      auth: auth,
+      accountEmail: accountEmail,
+    );
     _assertOk(response);
     final body = _parseBody(response);
     return body is Map<String, dynamic> ? body : {'data': body};
@@ -100,9 +177,12 @@ class ApiClient {
     String? accountEmail,
   }) async {
     final uri = _buildUri(path);
-    final headers = await _headers(auth: auth, accountEmail: accountEmail);
     final payload = body != null ? json.encode(body) : null;
-    final response = await http.post(uri, headers: headers, body: payload).timeout(_timeout);
+    final response = await _sendWithRefreshRetry(
+      (headers) => http.post(uri, headers: headers, body: payload),
+      auth: auth,
+      accountEmail: accountEmail,
+    );
     _assertOk(response);
     final resBody = _parseBody(response);
     return resBody is Map<String, dynamic> ? resBody : {'data': resBody};
@@ -116,8 +196,11 @@ class ApiClient {
     String? accountEmail,
   }) async {
     final uri = _buildUri(path, queryParams);
-    final headers = await _headers(auth: auth, accountEmail: accountEmail);
-    final response = await http.delete(uri, headers: headers).timeout(_timeout);
+    final response = await _sendWithRefreshRetry(
+      (headers) => http.delete(uri, headers: headers),
+      auth: auth,
+      accountEmail: accountEmail,
+    );
     _assertOk(response);
     final body = _parseBody(response);
     return body is Map<String, dynamic> ? body : {'data': body};
@@ -131,17 +214,27 @@ class ApiClient {
     String? accountEmail,
   }) async {
     final uri = _buildUri(path);
-    final token = await TokenService.getAccessToken(accountEmail);
 
-    final request = http.MultipartRequest('POST', uri);
-    if (token != null && token.isNotEmpty) {
-      request.headers['Authorization'] = 'Bearer $token';
+    Future<http.Response> sendMultipart() async {
+      final token = await TokenService.getAccessToken(accountEmail);
+      final request = http.MultipartRequest('POST', uri);
+      if (token != null && token.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
+      request.headers['Accept'] = 'application/json';
+      request.files.add(await http.MultipartFile.fromPath(fieldName, filePath));
+      final streamedResponse =
+          await request.send().timeout(const Duration(seconds: 90));
+      return http.Response.fromStream(streamedResponse);
     }
-    request.headers['Accept'] = 'application/json';
-    request.files.add(await http.MultipartFile.fromPath(fieldName, filePath));
 
-    final streamedResponse = await request.send().timeout(const Duration(seconds: 90));
-    final response = await http.Response.fromStream(streamedResponse);
+    var response = await sendMultipart();
+    if (response.statusCode == 401) {
+      final refreshed = await refreshSession(accountEmail);
+      if (refreshed) {
+        response = await sendMultipart();
+      }
+    }
     _assertOk(response);
     final body = _parseBody(response);
     return body is Map<String, dynamic> ? body : {'data': body};

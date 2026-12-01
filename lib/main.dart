@@ -14,10 +14,53 @@ import 'core/providers/zero_trust_provider.dart';
 import 'services/location_provider.dart';
 import 'screens/auth/notifiers/auth_notifier.dart';
 import 'standalone_macos_storage/pages/macos_storage_page.dart';
+import 'standalone_macos_storage/core/network/token_service.dart'
+    as storage_token;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await LocalStorageService.init();
+
+  storage_token.TokenService.externalTokenResolver = ([String? email]) async {
+    final clean = (email != null && email.trim().isNotEmpty)
+        ? email.trim().toLowerCase()
+        : (LocalStorageService.getString('active_email') ?? '')
+            .trim()
+            .toLowerCase();
+    if (clean.isNotEmpty) {
+      final tok = LocalStorageService.getString('token_$clean');
+      if (tok != null && !storage_token.TokenService.isTokenExpired(tok)) {
+        return tok;
+      }
+      for (final acc in LocalStorageService.getAccounts()) {
+        if (acc.email.trim().toLowerCase() == clean) {
+          final accTok = acc.token ?? LocalStorageService.getAccountToken(acc.id);
+          if (accTok != null &&
+              !storage_token.TokenService.isTokenExpired(accTok)) {
+            return accTok;
+          }
+        }
+      }
+      final activeEmail =
+          (LocalStorageService.getString('active_email') ?? '')
+              .trim()
+              .toLowerCase();
+      if (activeEmail == clean) {
+        final activeTok = LocalStorageService.getString('access_token');
+        if (activeTok != null &&
+            !storage_token.TokenService.isTokenExpired(activeTok)) {
+          return activeTok;
+        }
+      }
+      return null;
+    }
+    final activeTok = LocalStorageService.getString('access_token');
+    if (activeTok != null &&
+        !storage_token.TokenService.isTokenExpired(activeTok)) {
+      return activeTok;
+    }
+    return null;
+  };
   
   runApp(
     ProviderScope(

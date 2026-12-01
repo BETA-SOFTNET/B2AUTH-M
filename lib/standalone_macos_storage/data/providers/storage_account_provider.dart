@@ -10,14 +10,14 @@ class StorageAccountNotifier extends StateNotifier<StorageAccountModel> {
   }
 
   static StorageAccountModel _initialAccount() {
-    final email = TokenService.activeEmailSynchronous ?? '';
-    final name = TokenService.getUserNameSynchronous(email) ??
+    final hint = TokenService.consumePendingAccountEmailHint();
+    final email = (hint != null && hint.isNotEmpty)
+        ? hint
+        : (TokenService.activeEmailSynchronous ?? '');
+    final name =
+        TokenService.getUserNameSynchronous(email) ??
         (email.isNotEmpty ? email.split('@').first : 'User');
-    return StorageAccountModel(
-      id: email,
-      email: email,
-      name: name,
-    );
+    return StorageAccountModel(id: email, email: email, name: name);
   }
 
   Future<void> _loadFromTokenService() async {
@@ -31,7 +31,9 @@ class StorageAccountNotifier extends StateNotifier<StorageAccountModel> {
         state = state.copyWith(
           id: email,
           email: email,
-          name: (name != null && name.isNotEmpty) ? name : email.split('@').first,
+          name: (name != null && name.isNotEmpty)
+              ? name
+              : email.split('@').first,
           avatarUrl: avatar,
         );
       }
@@ -67,10 +69,12 @@ class StorageAccountNotifier extends StateNotifier<StorageAccountModel> {
 
 final activeAccountProvider =
     StateNotifierProvider<StorageAccountNotifier, StorageAccountModel>((ref) {
-  return StorageAccountNotifier();
-});
+      return StorageAccountNotifier();
+    });
 
 /// Lists all saved user accounts for account switcher menu
-final savedAccountsProvider = FutureProvider<List<StorageAccountModel>>((ref) async {
+final savedAccountsProvider = FutureProvider<List<StorageAccountModel>>((
+  ref,
+) async {
   return TokenService.getSavedAccounts();
 });

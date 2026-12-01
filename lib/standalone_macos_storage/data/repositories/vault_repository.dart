@@ -29,14 +29,24 @@ class VaultRepository {
 
   /// POST /api/vault/upload
   /// Uploads and stores a backup archive or file in the Vault (multipart/form-data)
-  static Future<VaultFile> uploadVaultFile(String filePath, [String? accountEmail]) async {
+  static Future<VaultFile> uploadVaultFile(
+    String filePath, [
+    String? accountEmail,
+  ]) async {
     try {
       final file = File(filePath);
       if (!await file.exists()) {
-        throw const ApiException(statusCode: 400, message: 'Selected file does not exist.');
+        throw const ApiException(
+          statusCode: 400,
+          message: 'Selected file does not exist.',
+        );
       }
 
-      final res = await ApiClient.upload('/api/vault/upload', filePath, accountEmail: accountEmail);
+      final res = await ApiClient.upload(
+        '/api/vault/upload',
+        filePath,
+        accountEmail: accountEmail,
+      );
       final dynamic data = res['data'] ?? res;
       if (data is Map<String, dynamic> && data.containsKey('id')) {
         return VaultFile.fromJson(data);
@@ -59,7 +69,10 @@ class VaultRepository {
   /// Deletes a backup from the Vault for [accountEmail]
   static Future<bool> deleteVaultFile(int id, [String? accountEmail]) async {
     try {
-      final res = await ApiClient.delete('/api/vault/$id', accountEmail: accountEmail);
+      final res = await ApiClient.delete(
+        '/api/vault/$id',
+        accountEmail: accountEmail,
+      );
       return res['message'] != null || res['success'] == true;
     } catch (e) {
       StorageDebug.log('[VAULT ERROR] Failed to delete vault file $id: $e');
@@ -69,16 +82,30 @@ class VaultRepository {
 
   /// GET /api/vault/{id}/download
   /// Downloads raw backup file binary stream for [accountEmail]
-  static Future<List<int>> downloadVaultFile(int id, [String? accountEmail]) async {
+  static Future<List<int>> downloadVaultFile(
+    int id, [
+    String? accountEmail,
+  ]) async {
     try {
       final uri = Uri.parse('${ApiClient.baseUrl}/api/vault/$id/download');
-      final token = await TokenService.getAccessToken(accountEmail);
-      final headers = <String, String>{};
-      if (token != null && token.isNotEmpty) {
-        headers['Authorization'] = 'Bearer $token';
+      Future<http.Response> sendDownload() async {
+        final token = await TokenService.getAccessToken(accountEmail);
+        final headers = <String, String>{};
+        if (token != null && token.isNotEmpty) {
+          headers['Authorization'] = 'Bearer $token';
+        }
+        return http
+            .get(uri, headers: headers)
+            .timeout(const Duration(seconds: 60));
       }
 
-      final response = await http.get(uri, headers: headers).timeout(const Duration(seconds: 60));
+      var response = await sendDownload();
+      if (response.statusCode == 401) {
+        final refreshed = await ApiClient.refreshSession(accountEmail);
+        if (refreshed) {
+          response = await sendDownload();
+        }
+      }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw ApiException(
           statusCode: response.statusCode,
