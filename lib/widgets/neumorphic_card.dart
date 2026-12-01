@@ -13,8 +13,8 @@ class NeumorphicCard extends StatelessWidget {
   const NeumorphicCard({
     super.key,
     required this.child,
-    this.borderRadius = 28,
-    this.padding = const EdgeInsets.all(20),
+    this.borderRadius = 20,
+    this.padding = const EdgeInsets.all(18),
     this.title,
     this.trailing,
     this.isInset = false,
@@ -25,37 +25,21 @@ class NeumorphicCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: color ?? AppColors.background,
+        color: color ?? (isInset ? const Color(0xFFF8FAFC) : Colors.white),
         borderRadius: BorderRadius.circular(borderRadius),
-        boxShadow: isInset 
-          ? [
-              // Inset shadow simulation (subtle)
-              BoxShadow(
-                color: AppColors.darkShadow.withValues(alpha: 0.5),
-                offset: const Offset(2, 2),
-                blurRadius: 4,
-                spreadRadius: -2,
-              ),
-              BoxShadow(
-                color: AppColors.lightShadow.withValues(alpha: 0.8),
-                offset: const Offset(-2, -2),
-                blurRadius: 4,
-                spreadRadius: -2,
-              ),
-            ]
-          : [
-              // Standard Raised Neumorphic Shadow
-              const BoxShadow(
-                color: AppColors.darkShadow,
-                offset: Offset(8, 8),
-                blurRadius: 16,
-              ),
-              const BoxShadow(
-                color: AppColors.lightShadow,
-                offset: Offset(-8, -8),
-                blurRadius: 16,
-              ),
-            ],
+        border: Border.all(
+          color: AppColors.border.withValues(alpha: isInset ? 0.9 : 0.85),
+          width: 1,
+        ),
+        boxShadow: isInset
+            ? []
+            : [
+                BoxShadow(
+                  color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+                  offset: const Offset(0, 4),
+                  blurRadius: 14,
+                ),
+              ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),

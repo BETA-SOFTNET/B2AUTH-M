@@ -56,15 +56,15 @@ class _DashboardPageState extends State<DashboardPage> {
     final personalAccounts = accounts.where((a) => a.type == AccountType.personal || a.type == AccountType.education).toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: const Color(0xFFF8FAFC),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Top Bar Title with Profile Circle
-            _buildTopTitleRow(selectedUser),
-            const SizedBox(height: 28),
+            // Top Bar Title
+            _buildTopTitleRow(),
+            const SizedBox(height: 24),
 
             // Section 1: Admin
             _buildAdminSection(
@@ -92,26 +92,27 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  /// Top Header Row matching web/mobile layout
-  Widget _buildTopTitleRow(UserAccount user) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  /// Top Header Row aligned cleanly below HomeScreen top bar
+  Widget _buildTopTitleRow() {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Dashboard',
           style: TextStyle(
-            fontSize: 26,
+            fontSize: 24,
             fontWeight: FontWeight.bold,
-            color: Color(0xFF111827),
+            color: Color(0xFF0F172A),
             letterSpacing: -0.5,
           ),
         ),
-        ProfileAvatar(
-          letter: user.avatarLetter,
-          size: 36,
-          backgroundColor: const Color(0xFF8B5CF6),
-          imageUrl: user.avatarUrl,
-          imagePath: user.profileImagePath,
+        SizedBox(height: 2),
+        Text(
+          'Account & Identity Overview',
+          style: TextStyle(
+            fontSize: 13,
+            color: Color(0xFF64748B),
+          ),
         ),
       ],
     );

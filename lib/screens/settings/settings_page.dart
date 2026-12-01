@@ -406,13 +406,17 @@ class _SettingsPageState extends State<SettingsPage> {
                   icon: Icons.phonelink_lock_outlined,
                   title: 'App lock',
                   description: "Use your phone's PIN, pattern, or biometrics to unlock B2Auth.",
-                  trailing: Switch(
-                    value: settingsProvider.appLockEnabled,
-                    onChanged: (val) {
-                      settingsProvider.toggleAppLock(val);
-                      _showActionFeedback(val ? 'App lock enabled' : 'App lock disabled');
-                    },
-                    activeThumbColor: settingsProvider.accentColor,
+                  trailing: Transform.scale(
+                    scale: 0.85,
+                    alignment: Alignment.centerRight,
+                    child: Switch.adaptive(
+                      value: settingsProvider.appLockEnabled,
+                      activeTrackColor: settingsProvider.accentColor,
+                      onChanged: (val) {
+                        settingsProvider.toggleAppLock(val);
+                        _showActionFeedback(val ? 'App lock enabled' : 'App lock disabled');
+                      },
+                    ),
                   ),
                   showDivider: true,
                 ),
@@ -526,29 +530,36 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _buildQuickActionTile(IconData icon, String title, Color color, VoidCallback onTap) {
     return NeumorphicCard(
+      borderRadius: 16,
       padding: EdgeInsets.zero,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(16),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
-                  color: AppColors.background,
+                  color: color.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
-                  boxShadow: const [
-                    BoxShadow(color: AppColors.darkShadow, offset: Offset(2, 2), blurRadius: 4),
-                    BoxShadow(color: AppColors.lightShadow, offset: Offset(-2, -2), blurRadius: 4),
-                  ],
                 ),
-                child: Icon(icon, size: 20, color: color),
+                alignment: Alignment.center,
+                child: Icon(icon, size: 19, color: color),
               ),
-              const SizedBox(width: 16),
-              Expanded(child: Text(title, style: AppTextStyles.body.copyWith(fontWeight: FontWeight.bold))),
-              const Icon(Icons.chevron_right, color: AppColors.textSecondary, size: 20),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppTextStyles.body.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14.5,
+                  ),
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: AppColors.textSecondary, size: 20),
             ],
           ),
         ),

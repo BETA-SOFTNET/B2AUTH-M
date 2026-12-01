@@ -39,43 +39,29 @@ class _CustomButtonState extends State<CustomButton> {
         width: widget.isFullWidth ? double.infinity : null,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
-          color: widget.backgroundColor ?? (widget.isPremium ? AppColors.primary : AppColors.background),
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: widget.isPremium 
-            ? [
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.3),
-                  offset: const Offset(0, 4),
-                  blurRadius: 10,
-                )
-              ]
-            : (_isPressed
-                ? [
-                    // Pressed/Inset effect
-                    const BoxShadow(
-                      color: AppColors.darkShadow,
-                      offset: Offset(2, 2),
-                      blurRadius: 4,
-                    ),
-                    const BoxShadow(
-                      color: AppColors.lightShadow,
-                      offset: Offset(-2, -2),
-                      blurRadius: 4,
-                    ),
-                  ]
-                : [
-                    // Standard raised effect
-                    const BoxShadow(
-                      color: AppColors.darkShadow,
-                      offset: Offset(4, 4),
-                      blurRadius: 8,
-                    ),
-                    const BoxShadow(
-                      color: AppColors.lightShadow,
-                      offset: Offset(-4, -4),
-                      blurRadius: 8,
-                    ),
-                  ]),
+          color: widget.backgroundColor ??
+              (widget.isPremium
+                  ? AppColors.primary
+                  : (_isPressed ? const Color(0xFFF1F5F9) : Colors.white)),
+          borderRadius: BorderRadius.circular(14),
+          border: widget.isPremium
+              ? null
+              : Border.all(color: AppColors.border, width: 1),
+          boxShadow: widget.isPremium
+              ? [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.25),
+                    offset: const Offset(0, 4),
+                    blurRadius: 10,
+                  ),
+                ]
+              : [
+                  BoxShadow(
+                    color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+                    offset: const Offset(0, 2),
+                    blurRadius: 6,
+                  ),
+                ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

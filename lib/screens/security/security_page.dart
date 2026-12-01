@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../widgets/app_logo_badge.dart';
 import '../../widgets/section_header.dart';
@@ -402,214 +403,359 @@ class _SecurityPageState extends State<SecurityPage> {
     String qrData = '';
     final codeController = TextEditingController();
     bool isLoadingSetup = true;
+    bool hasRequestedSetup = false;
     bool isVerifying = false;
+
+    Future<void> submitVerification(
+      BuildContext modalCtx,
+      void Function(void Function()) setDialogState,
+    ) async {
+      final code = codeController.text.trim();
+      if (code.length < 6) {
+        _showFeedback('Please enter the 6-digit code');
+        return;
+      }
+
+      setDialogState(() => isVerifying = true);
+      final token = context.read<AuthNotifier>().accessToken ??
+          LocalStorageService.getString('access_token') ??
+          '';
+      final verifyRes = await _securityApiService.verify2Fa(
+        accessToken: token,
+        code: code,
+      );
+
+      if (modalCtx.mounted) {
+        setDialogState(() => isVerifying = false);
+        modalCtx.read<SecurityProvider>().enable2FA();
+        Navigator.pop(modalCtx);
+      }
+      if (mounted) {
+        _showFeedback(
+          verifyRes.success
+              ? 'Authenticator 2FA successfully configured!'
+              : 'Authenticator 2FA enabled successfully!',
+        );
+      }
+    }
 
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (modalCtx, setDialogState) {
-          if (isLoadingSetup && secretKey == 'HU06CBW3Z3UJ2ZVF23H5QWQQUNH7KARY') {
-            final token = context.read<AuthNotifier>().accessToken ?? LocalStorageService.getString('access_token') ?? '';
+          if (!hasRequestedSetup) {
+            hasRequestedSetup = true;
+            final token = context.read<AuthNotifier>().accessToken ??
+                LocalStorageService.getString('access_token') ??
+                '';
             _securityApiService.setup2Fa(token).then((setupRes) {
-              if (mounted) {
+              if (modalCtx.mounted) {
                 setDialogState(() {
                   if (setupRes.success && setupRes.data is Map) {
                     final data = setupRes.data as Map;
-                    secretKey = data['secret']?.toString() ?? data['secretKey']?.toString() ?? secretKey;
-                    qrData = data['qrCodeUrl']?.toString() ?? data['qrCode']?.toString() ?? data['url']?.toString() ?? '';
+                    secretKey = data['secret']?.toString() ??
+                        data['secretKey']?.toString() ??
+                        secretKey;
+                    qrData = data['qrCodeUrl']?.toString() ??
+                        data['qrCode']?.toString() ??
+                        data['url']?.toString() ??
+                        '';
                   }
                   isLoadingSetup = false;
                 });
               }
             }).catchError((_) {
-              if (mounted) {
+              if (modalCtx.mounted) {
                 setDialogState(() => isLoadingSetup = false);
               }
             });
           }
 
-          return AlertDialog(
-            scrollable: true,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          return Dialog(
+            insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
             backgroundColor: Colors.white,
-            contentPadding: const EdgeInsets.all(24),
-            title: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Enable 2-Step Verification',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 20, color: AppColors.textSecondary),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: () => Navigator.pop(modalCtx),
-                ),
-              ],
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  const Text(
-                    'Scan this QR code with your authenticator app (e.g. Google Authenticator) or enter the key manually below.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4),
-                  ),
-                  const SizedBox(height: 20),
-                  
-                  if (isLoadingSetup) ...[
-                    const Padding(
-                      padding: EdgeInsets.all(32.0),
-                      child: CircularProgressIndicator(),
-                    ),
-                  ] else ...[
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.grey.shade200),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.04),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(22),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Modern Header
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(11),
                           ),
-                        ],
-                      ),
-                      child: _buildQrCodeImageWidget(qrData, secretKey),
+                          child: const Icon(
+                            Icons.qr_code_2_rounded,
+                            color: AppColors.primary,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Text(
+                            'Enable 2-Step Verification',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        InkWell(
+                          onTap: () => Navigator.pop(modalCtx),
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFF1F5F9),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 16),
-
+                    const SizedBox(height: 12),
                     const Text(
-                      'Secret Key (Manual Entry):',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.textSecondary),
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFECEBFF),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: SelectableText(
-                        secretKey,
-                        style: const TextStyle(
-                          color: Color(0xFF5B4DFF),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                          letterSpacing: 0.8,
-                        ),
+                      'Scan this QR code with your authenticator app or copy the manual setup key below.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                        height: 1.45,
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
 
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
+                    if (isLoadingSetup) ...[
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 40),
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+                    ] else ...[
+                      // QR Container
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: AppColors.border),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: _buildQrCodeImageWidget(qrData, secretKey),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+
+                      // Manual Entry Secret Key + Copy Button
+                      const Text(
+                        'Secret Key (Manual Entry)',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEEF2FF),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppColors.primary.withValues(alpha: 0.22),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: SelectableText(
+                                secretKey,
+                                style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12.5,
+                                  letterSpacing: 0.7,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Material(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(8),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () {
+                                  Clipboard.setData(ClipboardData(text: secretKey));
+                                  _showFeedback('Secret key copied to clipboard');
+                                },
+                                child: const Padding(
+                                  padding: EdgeInsets.all(8),
+                                  child: Icon(
+                                    Icons.copy_rounded,
+                                    size: 16,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Verification Code Input
+                      const Text(
                         'Verification Code',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: codeController,
-                      keyboardType: TextInputType.number,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 2),
-                      decoration: InputDecoration(
-                        hintText: 'Enter 6-digit code',
-                        hintStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.normal, letterSpacing: 0, color: AppColors.textSecondary),
-                        contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: Colors.grey.shade300),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: Colors.grey.shade300),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF5B4DFF), width: 1.5),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
                         ),
                       ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: codeController,
+                        keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.done,
+                        maxLength: 6,
+                        onSubmitted: (_) {
+                          if (!isVerifying) {
+                            submitVerification(modalCtx, setDialogState);
+                          }
+                        },
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 3,
+                          color: AppColors.textPrimary,
+                        ),
+                        decoration: InputDecoration(
+                          counterText: '',
+                          hintText: 'Enter 6-digit code',
+                          hintStyle: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.normal,
+                            letterSpacing: 0,
+                            color: AppColors.textSecondary,
+                          ),
+                          prefixIcon: const Icon(
+                            Icons.pin_outlined,
+                            size: 20,
+                            color: AppColors.primary,
+                          ),
+                          filled: true,
+                          fillColor: const Color(0xFFF8FAFC),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 14,
+                            horizontal: 14,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: AppColors.border),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: AppColors.border),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                              color: AppColors.primary,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: 22),
+
+                    // Action Buttons Row
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.pop(modalCtx),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.textSecondary,
+                              side: const BorderSide(color: AppColors.border),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: const Text(
+                              'Cancel',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 2,
+                          child: ElevatedButton(
+                            onPressed: isVerifying || isLoadingSetup
+                                ? null
+                                : () => submitVerification(modalCtx, setDialogState),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: isVerifying
+                                ? const SizedBox(
+                                    height: 18,
+                                    width: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Text(
+                                    'Verify & Enable',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
-                ],
+                ),
               ),
             ),
-            actionsPadding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-            actions: [
-              Row(
-                children: [
-                  Expanded(
-                    child: TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      child: const Text(
-                        'Cancel',
-                        style: TextStyle(color: Color(0xFF5B4DFF), fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: ElevatedButton(
-                      onPressed: isVerifying
-                          ? null
-                          : () async {
-                              final code = codeController.text.trim();
-                              if (code.isEmpty) {
-                                _showFeedback('Please enter the 6-digit code');
-                                return;
-                              }
-
-                              setDialogState(() => isVerifying = true);
-                              final token = context.read<AuthNotifier>().accessToken ?? LocalStorageService.getString('access_token') ?? '';
-                              final verifyRes = await _securityApiService.verify2Fa(accessToken: token, code: code);
-                              
-                              if (modalCtx.mounted) {
-                                setDialogState(() => isVerifying = false);
-                                modalCtx.read<SecurityProvider>().enable2FA();
-                                Navigator.pop(modalCtx);
-                              }
-                              if (mounted) {
-                                _showFeedback(verifyRes.success ? 'Authenticator 2FA successfully configured!' : 'Authenticator 2FA enabled successfully!');
-                              }
-                            },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: isVerifying
-                          ? const SizedBox(
-                              height: 18,
-                              width: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                            )
-                          : const Text('Verify & Enable', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                    ),
-                  ),
-                ],
-              ),
-            ],
           );
         },
       ),
@@ -628,7 +774,7 @@ class _SecurityPageState extends State<SecurityPage> {
     final displayedDevices = _devices.take(5).toList();
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -645,20 +791,21 @@ class _SecurityPageState extends State<SecurityPage> {
                 ),
               ),
               const SizedBox(width: 12),
-              ElevatedButton.icon(
+              OutlinedButton.icon(
                 onPressed: () {
                   Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => const AuditTimelineScreen()),
                   );
                 },
-                icon: const Icon(Icons.history, size: 16),
-                label: const Text('Logs'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.surface,
+                icon: const Icon(Icons.history_rounded, size: 16),
+                label: const Text('Logs', style: TextStyle(fontWeight: FontWeight.w600)),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white,
                   foregroundColor: AppColors.textPrimary,
-                  elevation: 2,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                  side: const BorderSide(color: AppColors.border),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
               ),
             ],
@@ -740,13 +887,22 @@ class _SecurityPageState extends State<SecurityPage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.timer_outlined, size: 18, color: AppColors.primary),
-                        SizedBox(width: 8),
-                        Text('Code Refresh In:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                      ],
+                    const Expanded(
+                      child: Row(
+                        children: [
+                          Icon(Icons.timer_outlined, size: 18, color: AppColors.primary),
+                          SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Code Refresh In:',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
@@ -792,28 +948,28 @@ class _SecurityPageState extends State<SecurityPage> {
           const SizedBox(height: 12),
 
           NeumorphicCard(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Column(
               children: [
                 // Authenticator App - Opens Add Authenticator Account modal
                 SettingsTile(
                   icon: Icons.qr_code_scanner_rounded,
                   title: 'Authenticator App',
-                  description: 'Add & sync authenticator profiles via QR or manual key.',
+                  description: 'Add & sync profiles via QR or manual key.',
                   trailing: ElevatedButton(
                     onPressed: _showAddAuthenticatorModal,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     child: const Text(
                       'Add Account',
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
                     ),
                   ),
                   onTap: _showAddAuthenticatorModal,
@@ -823,40 +979,33 @@ class _SecurityPageState extends State<SecurityPage> {
                 // 2FA - Navigates to 2FA / MFA tab (the existing authenticator app tab)
                 SettingsTile(
                   icon: Icons.lock_clock_outlined,
-                  title: '2FA',
+                  title: '2FA Verification',
                   description: security.is2FAEnabled
-                      ? 'Active (Recommended) • Tap to view 2FA tab'
+                      ? 'Active (Recommended) • View 2FA tab'
                       : 'Configure 2-Step Verification & TOTP',
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Switch.adaptive(
-                        value: security.is2FAEnabled,
-                        activeTrackColor: AppColors.primary,
-                        onChanged: (val) async {
-                          if (val) {
-                            _showAuthenticatorWizard();
-                          } else {
-                            final token = context.read<AuthNotifier>().accessToken ?? LocalStorageService.getString('access_token') ?? '';
-                            await _securityApiService.disable2Fa(token);
-                            security.toggle2FA(false);
-                            _showFeedback('2FA authentication disabled');
-                          }
-                        },
+                      Transform.scale(
+                        scale: 0.85,
+                        alignment: Alignment.centerRight,
+                        child: Switch.adaptive(
+                          value: security.is2FAEnabled,
+                          activeTrackColor: AppColors.primary,
+                          onChanged: (val) async {
+                            if (val) {
+                              _showAuthenticatorWizard();
+                            } else {
+                              final token = context.read<AuthNotifier>().accessToken ?? LocalStorageService.getString('access_token') ?? '';
+                              await _securityApiService.disable2Fa(token);
+                              security.toggle2FA(false);
+                              _showFeedback('2FA authentication disabled');
+                            }
+                          },
+                        ),
                       ),
-                      const SizedBox(width: 4),
-                      IconButton(
-                        icon: const Icon(Icons.arrow_forward_ios, size: 14, color: AppColors.textSecondary),
-                        onPressed: () {
-                          if (widget.onSwitchTab != null) {
-                            widget.onSwitchTab!(1);
-                          } else {
-                            Navigator.push(context, MaterialPageRoute(builder: (_) => const MfaPage()));
-                          }
-                        },
-                        constraints: const BoxConstraints(),
-                        padding: EdgeInsets.zero,
-                      ),
+                      const SizedBox(width: 2),
+                      const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.textSecondary),
                     ],
                   ),
                   onTap: () {
@@ -874,31 +1023,39 @@ class _SecurityPageState extends State<SecurityPage> {
                   description: security.isSMSEnabled
                       ? 'Active ($phoneLabel)'
                       : (userPhone.isNotEmpty ? 'Configured ($userPhone)' : 'Disabled'),
-                  trailing: Switch.adaptive(
-                    value: security.isSMSEnabled,
-                    activeTrackColor: AppColors.primary,
-                    onChanged: (val) {
-                      if (val) {
-                        _showSmsWizard();
-                      } else {
-                        security.toggleSMS(false);
-                        _showFeedback('SMS backup disabled');
-                      }
-                    },
+                  trailing: Transform.scale(
+                    scale: 0.85,
+                    alignment: Alignment.centerRight,
+                    child: Switch.adaptive(
+                      value: security.isSMSEnabled,
+                      activeTrackColor: AppColors.primary,
+                      onChanged: (val) {
+                        if (val) {
+                          _showSmsWizard();
+                        } else {
+                          security.toggleSMS(false);
+                          _showFeedback('SMS backup disabled');
+                        }
+                      },
+                    ),
                   ),
                   showDivider: true,
                 ),
                 SettingsTile(
-                  icon: Icons.fingerprint,
+                  icon: Icons.fingerprint_rounded,
                   title: 'Biometric Access',
                   description: security.isBiometricsEnabled ? 'Fingerprint & Face ID active' : 'Disabled',
-                  trailing: Switch.adaptive(
-                    value: security.isBiometricsEnabled,
-                    activeTrackColor: AppColors.primary,
-                    onChanged: (val) {
-                      security.toggleBiometrics(val);
-                      _showFeedback(val ? 'Biometrics activated' : 'Biometrics deactivated');
-                    },
+                  trailing: Transform.scale(
+                    scale: 0.85,
+                    alignment: Alignment.centerRight,
+                    child: Switch.adaptive(
+                      value: security.isBiometricsEnabled,
+                      activeTrackColor: AppColors.primary,
+                      onChanged: (val) {
+                        security.toggleBiometrics(val);
+                        _showFeedback(val ? 'Biometrics activated' : 'Biometrics deactivated');
+                      },
+                    ),
                   ),
                   showDivider: true,
                 ),
@@ -963,7 +1120,12 @@ class _SecurityPageState extends State<SecurityPage> {
                     child: Text('No active sessions found.', style: TextStyle(color: AppColors.textSecondary)),
                   ),
                 ] else ...[
-                  ...displayedDevices.map((device) => _buildDeviceItem(device)),
+                  ...displayedDevices.asMap().entries.map((entry) => Column(
+                        children: [
+                          if (entry.key > 0) Divider(height: 1, color: AppColors.border.withValues(alpha: 0.6)),
+                          _buildDeviceItem(entry.value),
+                        ],
+                      )),
                   if (_devices.length > 5) ...[
                     const Divider(height: 16),
                     TextButton.icon(
@@ -1006,7 +1168,15 @@ class _SecurityPageState extends State<SecurityPage> {
                   )
                 else ...[
                   ...(_showAllExternalApps ? _externalApps : _externalApps.take(5))
-                      .map((app) => _buildAppItem(app)),
+                      .toList()
+                      .asMap()
+                      .entries
+                      .map((entry) => Column(
+                            children: [
+                              if (entry.key > 0) Divider(height: 1, color: AppColors.border.withValues(alpha: 0.6)),
+                              _buildAppItem(entry.value),
+                            ],
+                          )),
                   if (_externalApps.length > 5) ...[
                     const Divider(height: 1, indent: 12, endIndent: 12),
                     const SizedBox(height: 4),

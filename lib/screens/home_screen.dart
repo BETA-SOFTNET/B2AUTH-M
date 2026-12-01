@@ -118,9 +118,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final unreadCount = notificationProvider.notifications.where((n) => !n.isRead).length;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      decoration: const BoxDecoration(
-        color: AppColors.background,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(
+          bottom: BorderSide(color: AppColors.border.withValues(alpha: 0.75), width: 1),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -132,18 +135,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 height: 34,
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(9),
-                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.12), width: 1),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.08),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.border, width: 1),
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(9),
                   child: Transform.scale(
                     scale: 1.5,
                     child: Image.asset(
@@ -155,12 +151,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               const Text(
                 'B2Auth',
                 style: TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
                   color: AppColors.textPrimary,
                 ),
               ),
@@ -175,22 +172,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Container(
                   height: 36,
                   width: 36,
-                  margin: const EdgeInsets.only(right: 12),
+                  margin: const EdgeInsets.only(right: 10),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: _selectedIndex == 4
+                        ? accentColor.withValues(alpha: 0.1)
+                        : const Color(0xFFF8FAFC),
                     shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.darkShadow.withValues(alpha: 0.5),
-                        offset: const Offset(2, 2),
-                        blurRadius: 4,
-                      ),
-                      BoxShadow(
-                        color: AppColors.lightShadow,
-                        offset: const Offset(-2, -2),
-                        blurRadius: 4,
-                      ),
-                    ],
+                    border: Border.all(
+                      color: _selectedIndex == 4
+                          ? accentColor.withValues(alpha: 0.3)
+                          : AppColors.border,
+                    ),
                   ),
                   child: Stack(
                     alignment: Alignment.center,
@@ -202,14 +194,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       if (unreadCount > 0)
                         Positioned(
-                          top: 8,
-                          right: 8,
+                          top: 7,
+                          right: 7,
                           child: Container(
                             width: 8,
                             height: 8,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               color: AppColors.error,
                               shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 1.2),
                             ),
                           ),
                         ),
@@ -221,32 +214,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 key: _avatarKey,
                 onTap: _showProfileOverlay,
                 child: Container(
-                  decoration: const BoxDecoration(
+                  padding: const EdgeInsets.all(1.5),
+                  decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.darkShadow,
-                        offset: Offset(2, 2),
-                        blurRadius: 4,
-                      ),
-                      BoxShadow(
-                        color: AppColors.lightShadow,
-                        offset: Offset(-2, -2),
-                        blurRadius: 4,
-                      ),
-                    ],
+                    border: Border.all(color: AppColors.border, width: 1),
                   ),
                   child: ProfileAvatar(
                     letter: accountProvider.selectedAccount?.avatarLetter ?? 'R',
                     imageUrl: accountProvider.selectedAccount?.avatarUrl,
                     imagePath: accountProvider.selectedAccount?.profileImagePath,
-                    size: 36,
+                    size: 34,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           _buildLocationPill(accentColor, accountProvider),
         ],
       ),
@@ -597,25 +580,24 @@ class _HomeScreenState extends State<HomeScreen> {
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, -4),
+            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, -3),
           ),
         ],
         border: const Border(
-          top: BorderSide(color: AppColors.border, width: 0.5),
+          top: BorderSide(color: AppColors.border, width: 1),
         ),
       ),
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       child: SafeArea(
         top: false,
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _buildNavItem(0, Icons.dashboard_outlined, Icons.dashboard, 'Dashboard', accentColor),
-            _buildNavItem(1, Icons.shield_outlined, Icons.shield, 'MFA', accentColor),
-            _buildNavItem(2, Icons.vpn_key_outlined, Icons.vpn_key, 'Security', accentColor),
-            _buildNavItem(3, Icons.settings_outlined, Icons.settings, 'Settings', accentColor),
+            Expanded(child: _buildNavItem(0, Icons.dashboard_outlined, Icons.dashboard_rounded, 'Dashboard', accentColor)),
+            Expanded(child: _buildNavItem(1, Icons.shield_outlined, Icons.shield_rounded, 'MFA', accentColor)),
+            Expanded(child: _buildNavItem(2, Icons.vpn_key_outlined, Icons.vpn_key_rounded, 'Security', accentColor)),
+            Expanded(child: _buildNavItem(3, Icons.settings_outlined, Icons.settings_rounded, 'Settings', accentColor)),
           ],
         ),
       ),
@@ -628,23 +610,33 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return InkWell(
       onTap: () => setState(() => _selectedIndex = index),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              isSelected ? solidIcon : outlineIcon,
-              color: color,
-              size: 24,
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              decoration: BoxDecoration(
+                color: isSelected ? accentColor.withValues(alpha: 0.1) : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                isSelected ? solidIcon : outlineIcon,
+                color: color,
+                size: 22,
+              ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 color: color,
               ),
             ),

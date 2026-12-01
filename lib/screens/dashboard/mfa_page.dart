@@ -307,7 +307,7 @@ class _MfaPageState extends State<MfaPage> {
  
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -630,6 +630,7 @@ class _MfaPageState extends State<MfaPage> {
                         child: DropdownButton<String>(
                           value: user.id,
                           isDense: true,
+                          isExpanded: true,
                           dropdownColor: Colors.white,
                           icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.textSecondary, size: 16),
                           style: const TextStyle(color: AppColors.textPrimary, fontSize: 12, fontWeight: FontWeight.w600),
@@ -652,6 +653,7 @@ class _MfaPageState extends State<MfaPage> {
                                 value: account.id,
                                 child: Text(
                                   account.email,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(color: AppColors.textPrimary),
                                 ),
                               );
@@ -845,15 +847,15 @@ class _MfaPageState extends State<MfaPage> {
       width: double.infinity,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
+            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+            blurRadius: 14,
             offset: const Offset(0, 4),
           ),
         ],
-        border: Border.all(color: Colors.grey.shade100, width: 1),
+        border: Border.all(color: AppColors.border, width: 1),
       ),
       child: Column(
         children: [

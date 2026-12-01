@@ -33,23 +33,9 @@ class CustomTextField extends StatelessWidget {
           ),
         Container(
           decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              // Inset shadow simulation
-              BoxShadow(
-                color: AppColors.darkShadow.withValues(alpha: 0.8),
-                offset: const Offset(4, 4),
-                blurRadius: 8,
-                spreadRadius: -2,
-              ),
-              const BoxShadow(
-                color: AppColors.lightShadow,
-                offset: Offset(-4, -4),
-                blurRadius: 8,
-                spreadRadius: 2,
-              ),
-            ],
+            color: isEnabled ? Colors.white : const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border, width: 1),
           ),
           child: TextField(
             controller: controller,
@@ -61,19 +47,19 @@ class CustomTextField extends StatelessWidget {
               hintStyle: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
               prefixIcon: leadingIcon != null ? Icon(leadingIcon, size: 20, color: AppColors.primary) : null,
               filled: false,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
               border: InputBorder.none,
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide.none,
               ),
               disabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide.none,
               ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: AppColors.primary, width: 1),
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
               ),
             ),
           ),
