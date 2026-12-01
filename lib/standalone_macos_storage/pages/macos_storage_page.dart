@@ -83,9 +83,42 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
   bool _showAppStatus = true;
   bool _showRecentActivity = true;
   bool _showStorageAlerts = true;
-  String _selectedTheme = 'System'; // 'Light', 'System', 'Dark'
+  String _selectedTheme = TokenService.cachedThemePreference ?? 'System'; // 'Light', 'System', 'Dark'
   String _storageAccessOption = 'only_me'; // 'only_me', 'connected', 'shared'
   String _settingsStatusText = 'Preferences saved successfully';
+
+  bool get _isDark {
+    if (_selectedTheme == 'Dark') return true;
+    if (_selectedTheme == 'Light') return false;
+    return Theme.of(context).brightness == Brightness.dark ||
+        MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+  }
+
+  Color get _bgPage => _isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC);
+  Color get _bgSurface => _isDark ? const Color(0xFF111827) : Colors.white;
+  Color get _bgCard => _isDark ? const Color(0xFF1E293B) : Colors.white;
+  Color get _bgElevated => _isDark ? const Color(0xFF263348) : const Color(0xFFF1F5F9);
+  Color get _bgSubtle => _isDark ? const Color(0xFF172033) : const Color(0xFFF8FAFC);
+  Color get _borderColor => _isDark ? const Color(0xFF2D3B4E) : const Color(0xFFE2E8F0);
+  Color get _borderStrong => _isDark ? const Color(0xFF3E4F66) : const Color(0xFFCBD5E1);
+  Color get _textPrimary => _isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
+  Color get _textBody => _isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155);
+  Color get _textSecondary => _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+  Color get _textMuted => _isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+  Color get _dividerColor => _isDark ? const Color(0xFF283548) : const Color(0xFFF1F5F9);
+  Color get _tintBlueBg => _isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.35) : const Color(0xFFEFF6FF);
+  Color get _tintBlueBorder => _isDark ? const Color(0xFF2563EB).withValues(alpha: 0.45) : const Color(0xFFDBEAFE);
+  Color get _tintGreenBg => _isDark ? const Color(0xFF064E3B).withValues(alpha: 0.40) : const Color(0xFFECFDF5);
+  Color get _tintGreenBorder => _isDark ? const Color(0xFF10B981).withValues(alpha: 0.40) : const Color(0xFFA7F3D0);
+  Color get _tintPurpleBg => _isDark ? const Color(0xFF4C1D95).withValues(alpha: 0.35) : const Color(0xFFF5F3FF);
+  Color get _tintAmberBg => _isDark ? const Color(0xFF78350F).withValues(alpha: 0.35) : const Color(0xFFFFFBEB);
+  Color get _tintRedBg => _isDark ? const Color(0xFF7F1D1D).withValues(alpha: 0.35) : const Color(0xFFFEF2F2);
+
+  void _applyTheme(String theme) {
+    TokenService.cachedThemePreference = theme;
+    TokenService.saveThemePreference(theme);
+    setState(() => _selectedTheme = theme);
+  }
 
   @override
   void initState() {
@@ -93,6 +126,10 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
     StorageDebug.log('[STORAGE UI] Storage screen opened');
     _recycleItems = _createDefaultRecycleItems();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final savedTheme = await TokenService.getThemePreference();
+      if (mounted && savedTheme != _selectedTheme) {
+        setState(() => _selectedTheme = savedTheme);
+      }
       final initialEmail =
           (widget.accountEmail != null && widget.accountEmail!.isNotEmpty)
           ? widget.accountEmail!.trim().toLowerCase()
@@ -155,85 +192,105 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             defaultTargetPlatform != TargetPlatform.macOS &&
             defaultTargetPlatform != TargetPlatform.windows);
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: Stack(
-        children: [
-          Column(
-            children: [
-              // ─── 1. TOP GLOBAL HEADER BAR ───
-              if (isMobile)
-                SafeArea(bottom: false, child: _buildTopBar(isMobile: true))
-              else
-                _buildTopBar(isMobile: false),
+    final bool darkMode = _isDark;
+    final baseTheme = darkMode ? ThemeData.dark() : ThemeData.light();
 
-              // ─── 1.1 MOBILE TAB BAR (Only on Mobile) ───
-              if (isMobile) _buildMobileStorageTabBar(),
+    return Theme(
+      data: baseTheme.copyWith(
+        scaffoldBackgroundColor: _bgPage,
+        cardColor: _bgCard,
+        canvasColor: _bgCard,
+        dividerColor: _dividerColor,
+        dialogTheme: DialogThemeData(
+          backgroundColor: _bgCard,
+          surfaceTintColor: Colors.transparent,
+        ),
+        popupMenuTheme: PopupMenuThemeData(
+          color: _bgCard,
+          surfaceTintColor: Colors.transparent,
+          textStyle: GoogleFonts.inter(color: _textPrimary, fontSize: 13),
+        ),
+      ),
+      child: Scaffold(
+        backgroundColor: _bgSurface,
+        body: Stack(
+          children: [
+            Column(
+              children: [
+                // ─── 1. TOP GLOBAL HEADER BAR ───
+                if (isMobile)
+                  SafeArea(bottom: false, child: _buildTopBar(isMobile: true))
+                else
+                  _buildTopBar(isMobile: false),
 
-              // ─── 2. MAIN LAYOUT: SIDEBAR + CONTENT ───
-              Expanded(
-                child: isMobile
-                    ? Container(
-                        color: const Color(0xFFF8FAFC),
-                        child: _activeTab == _StorageTab.settings
-                            ? _buildSettingsView(isMobile: true)
-                            : SingleChildScrollView(
-                                physics: const BouncingScrollPhysics(),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 16,
+                // ─── 1.1 MOBILE TAB BAR (Only on Mobile) ───
+                if (isMobile) _buildMobileStorageTabBar(),
+
+                // ─── 2. MAIN LAYOUT: SIDEBAR + CONTENT ───
+                Expanded(
+                  child: isMobile
+                      ? Container(
+                          color: _bgPage,
+                          child: _activeTab == _StorageTab.settings
+                              ? _buildSettingsView(isMobile: true)
+                              : SingleChildScrollView(
+                                  physics: const BouncingScrollPhysics(),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 16,
+                                  ),
+                                  child: _buildActiveTabView(isMobile: true),
                                 ),
-                                child: _buildActiveTabView(isMobile: true),
-                              ),
-                      )
-                    : Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Left Sidebar
-                          _buildSidebar(),
+                        )
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Left Sidebar
+                            _buildSidebar(),
 
-                          // Right Main View
-                          Expanded(
-                            child: Container(
-                              color: const Color(0xFFF8FAFC),
-                              child: _activeTab == _StorageTab.settings
-                                  ? _buildSettingsView(isMobile: false)
-                                  : SingleChildScrollView(
-                                      physics: const BouncingScrollPhysics(),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 36,
-                                        vertical: 28,
+                            // Right Main View
+                            Expanded(
+                              child: Container(
+                                color: _bgPage,
+                                child: _activeTab == _StorageTab.settings
+                                    ? _buildSettingsView(isMobile: false)
+                                    : SingleChildScrollView(
+                                        physics: const BouncingScrollPhysics(),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 36,
+                                          vertical: 28,
+                                        ),
+                                        child: _buildActiveTabView(
+                                          isMobile: false,
+                                        ),
                                       ),
-                                      child: _buildActiveTabView(
-                                        isMobile: false,
-                                      ),
-                                    ),
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
+                ),
+              ],
+            ),
+
+            // ─── 3. ACCOUNT DROPDOWN OVERLAY (When Open) ───
+            if (_isAccountMenuOpen) ...[
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _isAccountMenuOpen = false),
+                child: Container(
+                  color: Colors.transparent,
+                  width: double.infinity,
+                  height: double.infinity,
+                ),
+              ),
+              Positioned(
+                top: isMobile ? (MediaQuery.of(context).padding.top + 54) : 58,
+                right: isMobile ? 12 : 28,
+                child: _buildAccountDropdownCard(),
               ),
             ],
-          ),
-
-          // ─── 3. ACCOUNT DROPDOWN OVERLAY (When Open) ───
-          if (_isAccountMenuOpen) ...[
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => _isAccountMenuOpen = false),
-              child: Container(
-                color: Colors.transparent,
-                width: double.infinity,
-                height: double.infinity,
-              ),
-            ),
-            Positioned(
-              top: isMobile ? (MediaQuery.of(context).padding.top + 54) : 58,
-              right: isMobile ? 12 : 28,
-              child: _buildAccountDropdownCard(),
-            ),
           ],
-        ],
+        ),
       ),
     );
   }
@@ -255,10 +312,10 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
 
     return Container(
       height: 48,
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: _bgSurface,
         border: Border(
-          bottom: BorderSide(color: Color(0xFFE2E8F0), width: 1.0),
+          bottom: BorderSide(color: _borderColor, width: 1.0),
         ),
       ),
       child: ListView.separated(
@@ -279,7 +336,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               decoration: BoxDecoration(
                 color: isSelected
                     ? const Color(0xFF2563EB)
-                    : const Color(0xFFF1F5F9),
+                    : _bgElevated,
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: isSelected
                     ? [
@@ -299,7 +356,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   Icon(
                     tab.$2,
                     size: 14,
-                    color: isSelected ? Colors.white : const Color(0xFF475569),
+                    color: isSelected ? Colors.white : _textBody,
                   ),
                   const SizedBox(width: 6),
                   Text(
@@ -311,7 +368,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           : FontWeight.w500,
                       color: isSelected
                           ? Colors.white
-                          : const Color(0xFF334155),
+                          : _textBody,
                     ),
                   ),
                 ],
@@ -343,20 +400,20 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
     return Container(
       height: isMobile ? 54 : 60,
       padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 24),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: _bgSurface,
         border: Border(
-          bottom: BorderSide(color: Color(0xFFE2E8F0), width: 1.0),
+          bottom: BorderSide(color: _borderColor, width: 1.0),
         ),
       ),
       child: Row(
         children: [
           // Back button near the Beta logo on top left (for all OS platforms)
           IconButton(
-            icon: const Icon(
+            icon: Icon(
               Icons.arrow_back_rounded,
               size: 20,
-              color: Color(0xFF0F172A),
+              color: _textPrimary,
             ),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
@@ -402,7 +459,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       style: GoogleFonts.inter(
                         fontSize: isMobile ? 17 : 20,
                         fontWeight: FontWeight.w800,
-                        color: const Color(0xFF0F172A),
+                        color: _textPrimary,
                         letterSpacing: -0.4,
                       ),
                       maxLines: 1,
@@ -472,9 +529,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       child: Container(
         width: 320,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: _bgCard,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: _borderColor),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.12),
@@ -525,7 +582,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: _bgCard,
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
@@ -534,10 +591,10 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                             ),
                           ],
                         ),
-                        child: const Icon(
+                        child: Icon(
                           LucideIcons.camera,
                           size: 12,
-                          color: Color(0xFF64748B),
+                          color: _textSecondary,
                         ),
                       ),
                     ],
@@ -565,7 +622,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         style: GoogleFonts.inter(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
+                          color: _textPrimary,
                         ),
                       ),
                       if (email.isNotEmpty) ...[
@@ -574,7 +631,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           email,
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                           ),
                         ),
                       ],
@@ -605,8 +662,8 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF1E293B),
-                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                  foregroundColor: _textPrimary,
+                  side: BorderSide(color: _borderStrong),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(20),
                   ),
@@ -637,7 +694,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Divider(height: 16, color: Color(0xFFE2E8F0)),
+                      Divider(height: 16, color: _borderColor),
                       Padding(
                         padding: const EdgeInsets.only(
                           left: 4,
@@ -649,7 +706,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF94A3B8),
+                            color: _textMuted,
                             letterSpacing: 0.6,
                           ),
                         ),
@@ -699,7 +756,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                                         style: GoogleFonts.inter(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF1E293B),
+                                          color: _textPrimary,
                                         ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
@@ -708,7 +765,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                                         other.email,
                                         style: GoogleFonts.inter(
                                           fontSize: 10.5,
-                                          color: const Color(0xFF64748B),
+                                          color: _textSecondary,
                                         ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
@@ -727,14 +784,14 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               ),
 
               const SizedBox(height: 16),
-              const Divider(height: 1, color: Color(0xFFE2E8F0)),
+              Divider(height: 1, color: _borderColor),
               const SizedBox(height: 10),
 
               // Menu Options
               _buildAccountMenuItem(
                 icon: LucideIcons.userPlus,
                 title: 'Add another account',
-                color: const Color(0xFF334155),
+                color: _textBody,
                 onTap: () {
                   setState(() => _isAccountMenuOpen = false);
                   Navigator.of(context).pushNamed('/login');
@@ -743,7 +800,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               _buildAccountMenuItem(
                 icon: LucideIcons.logOut,
                 title: 'Sign out of this account',
-                color: const Color(0xFF334155),
+                color: _textBody,
                 onTap: () async {
                   setState(() => _isAccountMenuOpen = false);
                   final active = ref.read(activeAccountProvider);
@@ -753,7 +810,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         'Signing out of ${active.email}...',
                         style: GoogleFonts.inter(),
                       ),
-                      backgroundColor: const Color(0xFF334155),
+                      backgroundColor: _textBody,
                       behavior: SnackBarBehavior.floating,
                     ),
                   );
@@ -817,9 +874,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
   Widget _buildSidebar() {
     return Container(
       width: 220,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(right: BorderSide(color: Color(0xFFE2E8F0), width: 1.0)),
+      decoration: BoxDecoration(
+        color: _bgSurface,
+        border: Border(right: BorderSide(color: _borderColor, width: 1.0)),
       ),
       child: ListView(
         physics: const BouncingScrollPhysics(),
@@ -859,7 +916,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         size: 16,
                         color: _activeTab == _StorageTab.home
                             ? Colors.white
-                            : const Color(0xFF374151),
+                            : _textBody,
                       ),
                     ),
                   ),
@@ -873,7 +930,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           : FontWeight.w500,
                       color: _activeTab == _StorageTab.home
                           ? Colors.white
-                          : const Color(0xFF111827),
+                          : _textPrimary,
                     ),
                   ),
                 ],
@@ -948,7 +1005,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         style: GoogleFonts.inter(
           fontSize: 9.5,
           fontWeight: FontWeight.w700,
-          color: const Color(0xFF94A3B8),
+          color: _textMuted,
           letterSpacing: 0.6,
         ),
       ),
@@ -992,18 +1049,22 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                                     color: isSelected
                                         ? Colors.white
                                         : (customIconColor ??
-                                              const Color(0xFF64748B)),
+                                              _textSecondary),
                                   )
                                 : const SizedBox.shrink())),
                 ),
               ),
               const SizedBox(width: 12),
-              Text(
-                title,
-                style: GoogleFonts.inter(
-                  fontSize: 12.5,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? Colors.white : const Color(0xFF334155),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 12.5,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    color: isSelected ? Colors.white : _textBody,
+                  ),
                 ),
               ),
             ],
@@ -1054,7 +1115,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 'Storage Management',
                 style: GoogleFonts.inter(
                   fontSize: 12,
-                  color: const Color(0xFF64748B),
+                  color: _textSecondary,
                 ),
               ),
             ),
@@ -1062,7 +1123,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               '  >  ',
               style: GoogleFonts.inter(
                 fontSize: 12,
-                color: const Color(0xFF94A3B8),
+                color: _textMuted,
               ),
             ),
             Text(
@@ -1070,7 +1131,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               style: GoogleFonts.inter(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF0F172A),
+                color: _textPrimary,
               ),
             ),
           ],
@@ -1081,7 +1142,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           style: GoogleFonts.inter(
             fontSize: isMobile ? 20 : 24,
             fontWeight: FontWeight.w800,
-            color: const Color(0xFF0F172A),
+            color: _textPrimary,
             letterSpacing: -0.4,
           ),
         ),
@@ -1090,7 +1151,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           'Track how your 1 GB storage is used in Cliks Business.',
           style: GoogleFonts.inter(
             fontSize: isMobile ? 12 : 13,
-            color: const Color(0xFF64748B),
+            color: _textSecondary,
           ),
         ),
       ],
@@ -1102,9 +1163,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: _bgCard,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: _borderColor),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1113,17 +1174,17 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               'Last Updated: $_lastUpdatedText',
               style: GoogleFonts.inter(
                 fontSize: 11.5,
-                color: const Color(0xFF64748B),
+                color: _textSecondary,
               ),
             ),
             const SizedBox(width: 6),
             AnimatedRotation(
               turns: _isRefreshing ? 1.0 : 0.0,
               duration: const Duration(milliseconds: 600),
-              child: const Icon(
+              child: Icon(
                 LucideIcons.refreshCw,
                 size: 12,
-                color: Color(0xFF64748B),
+                color: _textSecondary,
               ),
             ),
           ],
@@ -1198,9 +1259,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           width: double.infinity,
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: _bgCard,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: _borderColor),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.02),
@@ -1221,7 +1282,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       painter: _DonutRingPainter(
                         progress: 0.0,
                         color: const Color(0xFF8B5CF6),
-                        trackColor: const Color(0xFFF1F5F9),
+                        trackColor: _bgElevated,
                       ),
                       child: const SizedBox.shrink(),
                     ),
@@ -1248,7 +1309,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                             letterSpacing: 0.5,
                           ),
                         ),
@@ -1258,7 +1319,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                           ),
                         ),
                       ],
@@ -1285,7 +1346,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                             letterSpacing: 0.5,
                           ),
                         ),
@@ -1303,7 +1364,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
-                            color: const Color(0xFF0F172A),
+                            color: _textPrimary,
                             letterSpacing: -0.4,
                           ),
                         ),
@@ -1313,7 +1374,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                             letterSpacing: 0.5,
                           ),
                         ),
@@ -1354,7 +1415,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 9,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                             height: 1.25,
                             letterSpacing: 0.3,
                           ),
@@ -1383,31 +1444,36 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         const SizedBox(height: 24),
 
         // ─── STORAGE BY CATEGORY TABLE CARD ───
-        Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.02),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
+        LayoutBuilder(
+          builder: (context, categoryConstraints) {
+            final double tableWidth = isMobile
+                ? (categoryConstraints.maxWidth > 540
+                      ? categoryConstraints.maxWidth
+                      : 540)
+                : categoryConstraints.maxWidth;
+            return Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: _bgCard,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: _borderColor),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.02),
+                    blurRadius: 10,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
-            ],
-          ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: isMobile
-                ? const BouncingScrollPhysics()
-                : const NeverScrollableScrollPhysics(),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: isMobile ? 540 : 0),
-              child: SizedBox(
-                width: isMobile ? 540 : null,
-                child: Column(
-                  children: [
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: isMobile
+                    ? const BouncingScrollPhysics()
+                    : const NeverScrollableScrollPhysics(),
+                child: SizedBox(
+                  width: tableWidth,
+                  child: Column(
+                    children: [
                     // Header Row
                     Padding(
                       padding: const EdgeInsets.symmetric(
@@ -1423,7 +1489,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                               style: GoogleFonts.inter(
                                 fontSize: 14.5,
                                 fontWeight: FontWeight.w800,
-                                color: const Color(0xFF0F172A),
+                                color: _textPrimary,
                               ),
                             ),
                           ),
@@ -1434,7 +1500,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                               style: GoogleFonts.inter(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF64748B),
+                                color: _textSecondary,
                                 letterSpacing: 0.5,
                               ),
                             ),
@@ -1446,7 +1512,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                               style: GoogleFonts.inter(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF64748B),
+                                color: _textSecondary,
                                 letterSpacing: 0.5,
                               ),
                             ),
@@ -1454,59 +1520,59 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         ],
                       ),
                     ),
-                    const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                    Divider(height: 1, color: _dividerColor),
 
                     // Category Rows (All 0% matching Image 3 & 4)
                     _buildCategoryRow(
                       dotColor: const Color(0xFF2563EB),
                       name: 'Audit & Tax (FIN-PRO)',
                       percent: '0%',
-                      badgeBg: const Color(0xFFEFF6FF),
-                      badgeBorder: const Color(0xFFBFDBFE),
+                      badgeBg: _tintBlueBg,
+                      badgeBorder: _tintBlueBorder,
                       badgeText: const Color(0xFF2563EB),
                       typeDesc: 'PDFs, XLS, Signed Certificates',
                     ),
-                    const Divider(height: 1, color: Color(0xFFF8FAFC)),
+                    Divider(height: 1, color: _bgSubtle),
 
                     _buildCategoryRow(
                       dotColor: const Color(0xFF10B981),
                       name: 'Sales & Purchases',
                       percent: '0%',
-                      badgeBg: const Color(0xFFECFDF5),
-                      badgeBorder: const Color(0xFFA7F3D0),
+                      badgeBg: _tintGreenBg,
+                      badgeBorder: _tintGreenBorder,
                       badgeText: const Color(0xFF059669),
                       typeDesc: 'PDF Invoices, Vendor Bills',
                     ),
-                    const Divider(height: 1, color: Color(0xFFF8FAFC)),
+                    Divider(height: 1, color: _bgSubtle),
 
                     _buildCategoryRow(
                       dotColor: const Color(0xFF7C3AED),
                       name: 'Expenses',
                       percent: '0%',
-                      badgeBg: const Color(0xFFF5F3FF),
+                      badgeBg: _tintPurpleBg,
                       badgeBorder: const Color(0xFFDDD6FE),
                       badgeText: const Color(0xFF7C3AED),
                       typeDesc: 'Receipt Scans, Images',
                     ),
-                    const Divider(height: 1, color: Color(0xFFF8FAFC)),
+                    Divider(height: 1, color: _bgSubtle),
 
                     _buildCategoryRow(
                       dotColor: const Color(0xFFF59E0B),
                       name: 'HR & Payroll',
                       percent: '0%',
-                      badgeBg: const Color(0xFFFFFBEB),
+                      badgeBg: _tintAmberBg,
                       badgeBorder: const Color(0xFFFDE68A),
                       badgeText: const Color(0xFFD97706),
                       typeDesc: 'ID Documents, Payslip PDFs',
                     ),
-                    const Divider(height: 1, color: Color(0xFFF8FAFC)),
+                    Divider(height: 1, color: _bgSubtle),
 
                     _buildCategoryRow(
                       dotColor: const Color(0xFF0284C7),
                       name: 'Inventory & Media',
                       percent: '0%',
-                      badgeBg: const Color(0xFFF0F9FF),
-                      badgeBorder: const Color(0xFFBAE6FD),
+                      badgeBg: _tintBlueBg,
+                      badgeBorder: _tintBlueBorder,
                       badgeText: const Color(0xFF0284C7),
                       typeDesc: 'Product Photos, Barcodes',
                     ),
@@ -1514,7 +1580,8 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 ),
               ),
             ),
-          ),
+          );
+          },
         ),
 
         const SizedBox(height: 24),
@@ -1524,9 +1591,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           decoration: BoxDecoration(
-            color: const Color(0xFFEFF6FF),
+            color: _tintBlueBg,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFDBEAFE)),
+            border: Border.all(color: _tintBlueBorder),
           ),
           child: Row(
             children: [
@@ -1538,7 +1605,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF1E40AF),
+                    color: _isDark
+                        ? const Color(0xFF93C5FD)
+                        : const Color(0xFF1E40AF),
                   ),
                 ),
               ),
@@ -1584,7 +1653,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     style: GoogleFonts.inter(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF0F172A),
+                      color: _textPrimary,
                     ),
                   ),
                 ),
@@ -1629,7 +1698,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               style: GoogleFonts.inter(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w500,
-                color: const Color(0xFF475569),
+                color: _textBody,
               ),
             ),
           ),
@@ -1661,7 +1730,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 'Storage Management',
                 style: GoogleFonts.inter(
                   fontSize: 12,
-                  color: const Color(0xFF64748B),
+                  color: _textSecondary,
                 ),
               ),
             ),
@@ -1669,7 +1738,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               '  >  ',
               style: GoogleFonts.inter(
                 fontSize: 12,
-                color: const Color(0xFF94A3B8),
+                color: _textMuted,
               ),
             ),
             Text(
@@ -1677,7 +1746,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               style: GoogleFonts.inter(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF0F172A),
+                color: _textPrimary,
               ),
             ),
           ],
@@ -1688,7 +1757,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           style: GoogleFonts.inter(
             fontSize: isMobile ? 20 : 24,
             fontWeight: FontWeight.w800,
-            color: const Color(0xFF0F172A),
+            color: _textPrimary,
             letterSpacing: -0.4,
           ),
         ),
@@ -1697,7 +1766,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           'Real-time analytics and detailed storage allocation breakdown across all Beta applications.',
           style: GoogleFonts.inter(
             fontSize: 13,
-            color: const Color(0xFF64748B),
+            color: _textSecondary,
           ),
         ),
 
@@ -1710,9 +1779,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             final chartCard = Container(
               padding: EdgeInsets.all(isMobile ? 18 : 24),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: _bgCard,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: _borderColor),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1730,7 +1799,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         style: GoogleFonts.inter(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w800,
-                          color: const Color(0xFF0F172A),
+                          color: _textPrimary,
                         ),
                       ),
                     ],
@@ -1759,7 +1828,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                                 style: GoogleFonts.inter(
                                   fontSize: 22,
                                   fontWeight: FontWeight.w900,
-                                  color: const Color(0xFF0F172A),
+                                  color: _textPrimary,
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -1768,7 +1837,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                                 style: GoogleFonts.inter(
                                   fontSize: 9.5,
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF64748B),
+                                  color: _textSecondary,
                                   letterSpacing: 0.5,
                                 ),
                               ),
@@ -1786,9 +1855,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             final breakdownCard = Container(
               padding: EdgeInsets.all(isMobile ? 18 : 24),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: _bgCard,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: _borderColor),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1798,7 +1867,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     style: GoogleFonts.inter(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w800,
-                      color: const Color(0xFF0F172A),
+                      color: _textPrimary,
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -1814,7 +1883,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         ? '--'
                         : '${quota.percentageFormatted} of total pool',
                   ),
-                  const Divider(height: 20, color: Color(0xFFF1F5F9)),
+                  Divider(height: 20, color: _dividerColor),
 
                   _buildEcosystemRow(
                     dotColor: const Color(0xFF7C3AED),
@@ -1823,7 +1892,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     sizeText: '0 Bytes',
                     pctText: '0% of total pool',
                   ),
-                  const Divider(height: 20, color: Color(0xFFF1F5F9)),
+                  Divider(height: 20, color: _dividerColor),
 
                   _buildEcosystemRow(
                     dotColor: const Color(0xFF0D9488),
@@ -1832,7 +1901,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     sizeText: '0 Bytes',
                     pctText: '0% of total pool',
                   ),
-                  const Divider(height: 20, color: Color(0xFFF1F5F9)),
+                  Divider(height: 20, color: _dividerColor),
 
                   _buildEcosystemRow(
                     dotColor: const Color(0xFF10B981),
@@ -1880,9 +1949,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: _bgCard,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: _borderColor),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1892,7 +1961,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       style: GoogleFonts.inter(
                         fontSize: 9.5,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF64748B),
+                        color: _textSecondary,
                         letterSpacing: 0.5,
                       ),
                     ),
@@ -1904,7 +1973,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       style: GoogleFonts.inter(
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
-                        color: const Color(0xFF0F172A),
+                        color: _textPrimary,
                       ),
                     ),
                   ],
@@ -1915,9 +1984,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: _bgCard,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: _borderColor),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1927,7 +1996,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       style: GoogleFonts.inter(
                         fontSize: 9.5,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF64748B),
+                        color: _textSecondary,
                         letterSpacing: 0.5,
                       ),
                     ),
@@ -1954,9 +2023,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 child: Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: _bgCard,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: _borderColor),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1966,7 +2035,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         style: GoogleFonts.inter(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF64748B),
+                          color: _textSecondary,
                           letterSpacing: 0.5,
                         ),
                       ),
@@ -1978,7 +2047,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         style: GoogleFonts.inter(
                           fontSize: 22,
                           fontWeight: FontWeight.w900,
-                          color: const Color(0xFF0F172A),
+                          color: _textPrimary,
                         ),
                       ),
                     ],
@@ -1990,9 +2059,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 child: Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: _bgCard,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: _borderColor),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -2002,7 +2071,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         style: GoogleFonts.inter(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF64748B),
+                          color: _textSecondary,
                           letterSpacing: 0.5,
                         ),
                       ),
@@ -2031,9 +2100,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: _bgCard,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: _borderColor),
           ),
           child: Row(
             children: [
@@ -2055,7 +2124,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF0F172A),
+                        color: _textPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -2063,7 +2132,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       'Run cleanups inside individual app details to clear temporary files and logs.',
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        color: const Color(0xFF64748B),
+                        color: _textSecondary,
                       ),
                     ),
                   ],
@@ -2110,7 +2179,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
-                    color: const Color(0xFF1E293B),
+                    color: _textPrimary,
                   ),
                 ),
               ),
@@ -2126,14 +2195,14 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               style: GoogleFonts.inter(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w800,
-                color: const Color(0xFF0F172A),
+                color: _textPrimary,
               ),
             ),
             Text(
               pctText,
               style: GoogleFonts.inter(
                 fontSize: 10.5,
-                color: const Color(0xFF64748B),
+                color: _textSecondary,
               ),
             ),
           ],
@@ -2196,7 +2265,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       percentageText: '$bnxPercentageStr Used',
       fraction: bnxFraction,
       accentColor: const Color(0xFF2563EB),
-      bgColor: const Color(0xFFEFF6FF),
+      bgColor: _tintBlueBg,
       onTap: () => setState(() => _activeTab = _StorageTab.bnxMail),
     );
 
@@ -2209,7 +2278,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       percentageText: '0% Used',
       fraction: 0.0,
       accentColor: const Color(0xFF10B981),
-      bgColor: const Color(0xFFECFDF5),
+      bgColor: _tintGreenBg,
       onTap: () => setState(() => _activeTab = _StorageTab.cliks),
     );
 
@@ -2222,7 +2291,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       percentageText: '0% Used',
       fraction: 0.0,
       accentColor: const Color(0xFF7C3AED),
-      bgColor: const Color(0xFFF5F3FF),
+      bgColor: _tintPurpleBg,
       onTap: () => setState(() => _activeTab = _StorageTab.cliksBusiness),
     );
 
@@ -2264,7 +2333,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   style: GoogleFonts.inter(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFF0F172A),
+                    color: _textPrimary,
                     letterSpacing: -0.3,
                   ),
                 ),
@@ -2273,7 +2342,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   'Track allocated storage limits across applications',
                   style: GoogleFonts.inter(
                     fontSize: 13,
-                    color: const Color(0xFF64748B),
+                    color: _textSecondary,
                   ),
                 ),
               ],
@@ -2304,31 +2373,52 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             SizedBox(height: isNarrow ? 20 : 28),
 
             // ─── 3. LOWER TRIO: STORAGE DISTRIBUTION, STORAGE BY CATEGORY, STORAGE HEALTH ───
-            if (isNarrow)
-              Column(
-                children: [
-                  trioCard1,
-                  const SizedBox(height: 16),
-                  trioCard2,
-                  const SizedBox(height: 16),
-                  trioCard3,
-                ],
-              )
-            else
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: trioCard1),
-                  const SizedBox(width: 18),
-                  Expanded(child: trioCard2),
-                  const SizedBox(width: 18),
-                  Expanded(child: trioCard3),
-                ],
-              ),
-            SizedBox(height: isNarrow ? 20 : 28),
+            if (_showStorageAlerts) ...[
+              if (isNarrow)
+                Column(
+                  children: [
+                    trioCard1,
+                    const SizedBox(height: 16),
+                    trioCard2,
+                    const SizedBox(height: 16),
+                    trioCard3,
+                  ],
+                )
+              else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: trioCard1),
+                    const SizedBox(width: 18),
+                    Expanded(child: trioCard2),
+                    const SizedBox(width: 18),
+                    Expanded(child: trioCard3),
+                  ],
+                ),
+              SizedBox(height: isNarrow ? 20 : 28),
+            ] else ...[
+              if (isNarrow)
+                Column(
+                  children: [
+                    trioCard1,
+                    const SizedBox(height: 16),
+                    trioCard2,
+                  ],
+                )
+              else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: trioCard1),
+                    const SizedBox(width: 18),
+                    Expanded(child: trioCard2),
+                  ],
+                ),
+              SizedBox(height: isNarrow ? 20 : 28),
+            ],
 
             // ─── 4. RECENT ACTIVITY (FULL WIDTH CARD) ───
-            _buildRecentActivityCard(),
+            if (_showRecentActivity) _buildRecentActivityCard(),
           ],
         );
       },
@@ -2353,9 +2443,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         width: double.infinity,
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: _bgCard,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: _borderColor),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -2375,7 +2465,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.5,
-                          color: const Color(0xFF64748B),
+                          color: _textSecondary,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -2394,7 +2484,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: const Color(0xFF64748B),
+                          color: _textSecondary,
                         ),
                       ),
                     ],
@@ -2405,9 +2495,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   height: 52,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: const Color(0xFFF8FAFC),
+                    color: _bgSubtle,
                     border: Border.all(
-                      color: const Color(0xFFE2E8F0),
+                      color: _borderColor,
                       width: 1.5,
                     ),
                   ),
@@ -2420,7 +2510,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
-                          color: const Color(0xFF0F172A),
+                          color: _textPrimary,
                         ),
                       ),
                       Text(
@@ -2429,7 +2519,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           fontSize: 7.5,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.3,
-                          color: const Color(0xFF64748B),
+                          color: _textSecondary,
                         ),
                       ),
                     ],
@@ -2438,7 +2528,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               ],
             ),
             const SizedBox(height: 16),
-            const Divider(color: Color(0xFFF1F5F9), height: 1),
+            Divider(color: _dividerColor, height: 1),
             const SizedBox(height: 14),
             Row(
               children: [
@@ -2446,7 +2536,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   child: _buildMobileHeroStat(
                     icon: LucideIcons.hardDrive,
                     iconColor: const Color(0xFF2563EB),
-                    bgColor: const Color(0xFFEFF6FF),
+                    bgColor: _tintBlueBg,
                     value: usedGbStr,
                     label: 'Used',
                   ),
@@ -2455,7 +2545,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   child: _buildMobileHeroStat(
                     icon: LucideIcons.database,
                     iconColor: const Color(0xFF10B981),
-                    bgColor: const Color(0xFFF0FDF4),
+                    bgColor: _tintGreenBg,
                     value: availableGbStr,
                     label: 'Available',
                   ),
@@ -2464,7 +2554,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   child: _buildMobileHeroStat(
                     icon: LucideIcons.cloud,
                     iconColor: const Color(0xFF60A5FA),
-                    bgColor: const Color(0xFFEFF6FF),
+                    bgColor: _tintBlueBg,
                     value: totalGbStr,
                     label: 'Capacity',
                   ),
@@ -2479,9 +2569,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 26),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _bgCard,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: _borderColor),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -2502,7 +2592,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.5,
-                        color: const Color(0xFF64748B),
+                        color: _textSecondary,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -2521,55 +2611,57 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF64748B),
+                        color: _textSecondary,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(width: 28),
+                if (_showUsagePercentage) ...[
+                  const SizedBox(width: 28),
 
-                // Circular percentage badge "0% USED"
-                Container(
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0xFFF8FAFC),
-                    border: Border.all(
-                      color: const Color(0xFFE2E8F0),
-                      width: 1.5,
+                  // Circular percentage badge "0% USED"
+                  Container(
+                    width: 58,
+                    height: 58,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: _bgSubtle,
+                      border: Border.all(
+                        color: _borderColor,
+                        width: 1.5,
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          usedPercentageIntStr,
+                          style: GoogleFonts.inter(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: _textPrimary,
+                          ),
+                        ),
+                        Text(
+                          'USED',
+                          style: GoogleFonts.inter(
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.3,
+                            color: _textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  alignment: Alignment.center,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        usedPercentageIntStr,
-                        style: GoogleFonts.inter(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFF0F172A),
-                        ),
-                      ),
-                      Text(
-                        'USED',
-                        style: GoogleFonts.inter(
-                          fontSize: 8.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.3,
-                          color: const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                ],
               ],
             ),
           ),
 
           // Divider
-          Container(width: 1, height: 60, color: const Color(0xFFF1F5F9)),
+          Container(width: 1, height: 60, color: _bgElevated),
           const SizedBox(width: 24),
 
           // Right side: 3 Stat columns
@@ -2579,126 +2671,147 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 // 1. Used Storage
-                Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: const Icon(
-                        LucideIcons.hardDrive,
-                        size: 17,
-                        color: Color(0xFF2563EB),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          usedGbStr,
-                          style: GoogleFonts.inter(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF0F172A),
-                          ),
+                Flexible(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: _tintBlueBg,
+                          borderRadius: BorderRadius.circular(18),
                         ),
-                        Text(
-                          'Used Storage',
-                          style: GoogleFonts.inter(
-                            fontSize: 11.5,
-                            color: const Color(0xFF64748B),
-                          ),
+                        child: const Icon(
+                          LucideIcons.hardDrive,
+                          size: 17,
+                          color: Color(0xFF2563EB),
                         ),
-                      ],
-                    ),
-                  ],
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              usedGbStr,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: _textPrimary,
+                              ),
+                            ),
+                            Text(
+                              'Used Storage',
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 11.5,
+                                color: _textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
 
                 // 2. Available Storage
-                Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF0FDF4),
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: const Icon(
-                        LucideIcons.database,
-                        size: 17,
-                        color: Color(0xFF10B981),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          availableGbStr,
-                          style: GoogleFonts.inter(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF0F172A),
-                          ),
+                Flexible(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: _tintGreenBg,
+                          borderRadius: BorderRadius.circular(18),
                         ),
-                        Text(
-                          'Available Storage',
-                          style: GoogleFonts.inter(
-                            fontSize: 11.5,
-                            color: const Color(0xFF64748B),
-                          ),
+                        child: const Icon(
+                          LucideIcons.database,
+                          size: 17,
+                          color: Color(0xFF10B981),
                         ),
-                      ],
-                    ),
-                  ],
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              availableGbStr,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: _textPrimary,
+                              ),
+                            ),
+                            Text(
+                              'Available Storage',
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 11.5,
+                                color: _textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
 
                 // 3. Total Capacity
-                Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: const Icon(
-                        LucideIcons.cloud,
-                        size: 18,
-                        color: Color(0xFF60A5FA),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          totalGbStr,
-                          style: GoogleFonts.inter(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF0F172A),
-                          ),
+                Flexible(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: _tintBlueBg,
+                          borderRadius: BorderRadius.circular(18),
                         ),
-                        Text(
-                          'Total Capacity',
-                          style: GoogleFonts.inter(
-                            fontSize: 11.5,
-                            color: const Color(0xFF64748B),
-                          ),
+                        child: const Icon(
+                          LucideIcons.cloud,
+                          size: 18,
+                          color: Color(0xFF60A5FA),
                         ),
-                      ],
-                    ),
-                  ],
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              totalGbStr,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: _textPrimary,
+                              ),
+                            ),
+                            Text(
+                              'Total Capacity',
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 11.5,
+                                color: _textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -2743,7 +2856,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFF0F172A),
+                    color: _textPrimary,
                   ),
                 ),
               ),
@@ -2751,7 +2864,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 label,
                 style: GoogleFonts.inter(
                   fontSize: 10,
-                  color: const Color(0xFF64748B),
+                  color: _textSecondary,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -2781,9 +2894,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _bgCard,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: _borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2812,7 +2925,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       style: GoogleFonts.inter(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF0F172A),
+                        color: _textPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -2820,7 +2933,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       subTitle,
                       style: GoogleFonts.inter(
                         fontSize: 11.5,
-                        color: const Color(0xFF64748B),
+                        color: _textSecondary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -2831,16 +2944,16 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: _bgSubtle,
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: _borderColor),
                 ),
                 child: Text(
                   quotaTag,
                   style: GoogleFonts.inter(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF64748B),
+                    color: _textSecondary,
                   ),
                 ),
               ),
@@ -2870,7 +2983,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   freeText,
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
-                    color: const Color(0xFF64748B),
+                    color: _textSecondary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -2887,7 +3000,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             child: LinearProgressIndicator(
               value: fraction.clamp(0.0, 1.0),
               minHeight: 4,
-              backgroundColor: const Color(0xFFF1F5F9),
+              backgroundColor: _bgElevated,
               valueColor: AlwaysStoppedAnimation<Color>(accentColor),
             ),
           ),
@@ -2897,41 +3010,46 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Flexible(
-                child: Text(
-                  percentageText,
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: accentColor,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF10B981),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    'Healthy',
+              if (_showUsagePercentage)
+                Flexible(
+                  child: Text(
+                    percentageText,
                     style: GoogleFonts.inter(
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF10B981),
+                      fontWeight: FontWeight.w700,
+                      color: accentColor,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ],
-              ),
+                )
+              else
+                const SizedBox.shrink(),
+              if (_showAppStatus) ...[
+                const SizedBox(width: 8),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF10B981),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      'Healthy',
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF10B981),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 18),
@@ -2980,7 +3098,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         children: [
           CustomPaint(
             size: const Size(100, 100),
-            painter: _StorageDistributionDonutPainter(),
+            painter: _StorageDistributionDonutPainter(trackColor: _bgElevated),
           ),
           Column(
             mainAxisSize: MainAxisSize.min,
@@ -2990,14 +3108,14 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
+                  color: _textPrimary,
                 ),
               ),
               Text(
                 'Used',
                 style: GoogleFonts.inter(
                   fontSize: 10.5,
-                  color: const Color(0xFF64748B),
+                  color: _textSecondary,
                 ),
               ),
             ],
@@ -3036,9 +3154,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         return Container(
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: _bgCard,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: _borderColor),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -3048,7 +3166,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 style: GoogleFonts.inter(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
+                  color: _textPrimary,
                 ),
               ),
               const SizedBox(height: 3),
@@ -3056,7 +3174,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 'Used storage breakdown by application',
                 style: GoogleFonts.inter(
                   fontSize: 12,
-                  color: const Color(0xFF64748B),
+                  color: _textSecondary,
                 ),
               ),
               const SizedBox(height: 22),
@@ -3100,7 +3218,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             style: GoogleFonts.inter(
               fontSize: 12,
               fontWeight: FontWeight.w500,
-              color: const Color(0xFF334155),
+              color: _textBody,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -3113,7 +3231,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             style: GoogleFonts.inter(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: const Color(0xFF0F172A),
+              color: _textPrimary,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -3164,7 +3282,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         },
         {
           'name': 'Others',
-          'color': const Color(0xFF94A3B8),
+          'color': _textMuted,
           'val':
               '${StorageQuota.formatBytes(othersBytes)} (${((othersBytes / quota.storageLimit) * 100).toStringAsFixed(1)}%)',
         },
@@ -3193,7 +3311,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         },
         {
           'name': 'Others',
-          'color': const Color(0xFF94A3B8),
+          'color': _textMuted,
           'val': '0 MB (0%)',
         },
       ];
@@ -3202,9 +3320,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _bgCard,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: _borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3214,7 +3332,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             style: GoogleFonts.inter(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: const Color(0xFF0F172A),
+              color: _textPrimary,
             ),
           ),
           const SizedBox(height: 3),
@@ -3222,7 +3340,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             'Distribution across file categories',
             style: GoogleFonts.inter(
               fontSize: 12,
-              color: const Color(0xFF64748B),
+              color: _textSecondary,
             ),
           ),
           const SizedBox(height: 16),
@@ -3257,11 +3375,13 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         (quota.storagePercentage >= 70.0 && quota.storagePercentage < 85.0);
 
     final Color bannerBg = isWarningOrCritical
-        ? const Color(0xFFFEF2F2)
-        : (isHigh ? const Color(0xFFFFFBEB) : const Color(0xFFF0FDF4));
+        ? _tintRedBg
+        : (isHigh ? _tintAmberBg : _tintGreenBg);
     final Color bannerBorder = isWarningOrCritical
-        ? const Color(0xFFFECACA)
-        : (isHigh ? const Color(0xFFFDE68A) : const Color(0xFFDCFCE7));
+        ? (_isDark ? const Color(0xFFEF4444).withValues(alpha: 0.45) : const Color(0xFFFECACA))
+        : (isHigh
+            ? (_isDark ? const Color(0xFFF59E0B).withValues(alpha: 0.45) : const Color(0xFFFDE68A))
+            : _tintGreenBorder);
     final Color iconColor = quota?.statusColor ?? const Color(0xFF16A34A);
     final String headline = quota != null
         ? (isWarningOrCritical
@@ -3275,9 +3395,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _bgCard,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: _borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3287,7 +3407,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             style: GoogleFonts.inter(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: const Color(0xFF0F172A),
+              color: _textPrimary,
             ),
           ),
           const SizedBox(height: 14),
@@ -3328,10 +3448,10 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: isWarningOrCritical
-                              ? const Color(0xFF991B1B)
+                              ? (_isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B))
                               : (isHigh
-                                    ? const Color(0xFF92400E)
-                                    : const Color(0xFF166534)),
+                                    ? (_isDark ? const Color(0xFFFCD34D) : const Color(0xFF92400E))
+                                    : (_isDark ? const Color(0xFF6EE7B7) : const Color(0xFF166534))),
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -3340,10 +3460,10 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         style: GoogleFonts.inter(
                           fontSize: 11,
                           color: isWarningOrCritical
-                              ? const Color(0xFFB91C1C)
+                              ? (_isDark ? const Color(0xFFFECACA) : const Color(0xFFB91C1C))
                               : (isHigh
-                                    ? const Color(0xFFB45309)
-                                    : const Color(0xFF15803D)),
+                                    ? (_isDark ? const Color(0xFFFDE68A) : const Color(0xFFB45309))
+                                    : (_isDark ? const Color(0xFFA7F3D0) : const Color(0xFF15803D))),
                         ),
                       ),
                     ],
@@ -3367,7 +3487,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         style: GoogleFonts.inter(
                           fontSize: 20,
                           fontWeight: FontWeight.w900,
-                          color: const Color(0xFF0F172A),
+                          color: _textPrimary,
                         ),
                       ),
                     ),
@@ -3380,14 +3500,14 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           fontSize: 9.5,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.3,
-                          color: const Color(0xFF64748B),
+                          color: _textSecondary,
                         ),
                       ),
                     ),
                   ],
                 ),
               ),
-              Container(width: 1, height: 26, color: const Color(0xFFE2E8F0)),
+              Container(width: 1, height: 26, color: _borderColor),
               Expanded(
                 child: Column(
                   children: [
@@ -3398,7 +3518,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         style: GoogleFonts.inter(
                           fontSize: 20,
                           fontWeight: FontWeight.w900,
-                          color: const Color(0xFF0F172A),
+                          color: _textPrimary,
                         ),
                       ),
                     ),
@@ -3411,14 +3531,14 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           fontSize: 9.5,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.3,
-                          color: const Color(0xFF64748B),
+                          color: _textSecondary,
                         ),
                       ),
                     ),
                   ],
                 ),
               ),
-              Container(width: 1, height: 26, color: const Color(0xFFE2E8F0)),
+              Container(width: 1, height: 26, color: _borderColor),
               Expanded(
                 child: Column(
                   children: [
@@ -3429,7 +3549,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         style: GoogleFonts.inter(
                           fontSize: 20,
                           fontWeight: FontWeight.w900,
-                          color: const Color(0xFF0F172A),
+                          color: _textPrimary,
                         ),
                       ),
                     ),
@@ -3442,7 +3562,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           fontSize: 9.5,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.3,
-                          color: const Color(0xFF64748B),
+                          color: _textSecondary,
                         ),
                       ),
                     ),
@@ -3464,9 +3584,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       width: double.infinity,
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _bgCard,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: _borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3484,7 +3604,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 style: GoogleFonts.inter(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
+                  color: _textPrimary,
                 ),
               ),
             ],
@@ -3498,10 +3618,10 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   LucideIcons.activity,
                   size: 34,
-                  color: Color(0xFFCBD5E1),
+                  color: _borderStrong,
                 ),
                 const SizedBox(height: 10),
                 Text(
@@ -3509,7 +3629,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   style: GoogleFonts.inter(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF1E293B),
+                    color: _textPrimary,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -3517,7 +3637,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   'Actions like uploading, deleting, or restoring files will appear here in real time.',
                   style: GoogleFonts.inter(
                     fontSize: 12,
-                    color: const Color(0xFF94A3B8),
+                    color: _textMuted,
                   ),
                 ),
               ],
@@ -3612,18 +3732,20 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         return Icon(
           LucideIcons.box,
           size: size,
-          color: const Color(0xFF64748B),
+          color: _textSecondary,
         );
     }
   }
 
   Widget _buildBetaHeaderLogo({double size = 32}) {
-    return Image.asset(
-      'assets/beta_logo_withname.jpg',
-      width: size,
-      height: size,
-      fit: BoxFit.contain,
-      errorBuilder: (context, error, stackTrace) => Image.asset(
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: Image.asset(
+        'assets/beta_logo_withname.jpg',
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) => Image.asset(
         'lib/standalone_macos_storage/assets/beta_logo_withname.jpg',
         width: size,
         height: size,
@@ -3652,6 +3774,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -3674,7 +3797,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 'Storage Management',
                 style: GoogleFonts.inter(
                   fontSize: 12,
-                  color: const Color(0xFF64748B),
+                  color: _textSecondary,
                 ),
               ),
             ),
@@ -3682,7 +3805,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               '  >  ',
               style: GoogleFonts.inter(
                 fontSize: 12,
-                color: const Color(0xFF94A3B8),
+                color: _textMuted,
               ),
             ),
             Text(
@@ -3690,7 +3813,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               style: GoogleFonts.inter(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF0F172A),
+                color: _textPrimary,
               ),
             ),
           ],
@@ -3706,7 +3829,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 style: GoogleFonts.inter(
                   fontSize: isMobile ? 22 : 24,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
+                  color: _textPrimary,
                   letterSpacing: -0.4,
                 ),
                 maxLines: 1,
@@ -3720,7 +3843,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           'Track how your ${quota?.limitFormatted ?? '...'} storage is used in BNX Mail.',
           style: GoogleFonts.inter(
             fontSize: 13,
-            color: const Color(0xFF64748B),
+            color: _textSecondary,
           ),
         ),
       ],
@@ -3758,9 +3881,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: _bgCard,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: _borderColor),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -3769,17 +3892,17 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               'Last Updated: $_lastUpdatedText',
               style: GoogleFonts.inter(
                 fontSize: 11.5,
-                color: const Color(0xFF64748B),
+                color: _textSecondary,
               ),
             ),
             const SizedBox(width: 6),
             AnimatedRotation(
               turns: _isRefreshing ? 1.0 : 0.0,
               duration: const Duration(milliseconds: 600),
-              child: const Icon(
+              child: Icon(
                 LucideIcons.refreshCw,
                 size: 12,
-                color: Color(0xFF64748B),
+                color: _textSecondary,
               ),
             ),
           ],
@@ -3829,9 +3952,13 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             margin: const EdgeInsets.only(bottom: 16),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFFFEF2F2),
+              color: _tintRedBg,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFFECACA)),
+              border: Border.all(
+                color: _isDark
+                    ? const Color(0xFFEF4444).withValues(alpha: 0.45)
+                    : const Color(0xFFFECACA),
+              ),
             ),
             child: Row(
               children: [
@@ -3847,7 +3974,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     style: GoogleFonts.inter(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w500,
-                      color: const Color(0xFF991B1B),
+                      color: _isDark
+                          ? const Color(0xFFFCA5A5)
+                          : const Color(0xFF991B1B),
                     ),
                   ),
                 ),
@@ -3875,9 +4004,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           width: double.infinity,
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: _bgCard,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: _borderColor),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.02),
@@ -3900,7 +4029,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                             ? 0.0
                             : quota.fraction,
                         color: const Color(0xFF2563EB),
-                        trackColor: const Color(0xFFDBEAFE),
+                        trackColor: _tintBlueBorder,
                       ),
                       child: Center(
                         child: Column(
@@ -3913,7 +4042,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                               style: GoogleFonts.inter(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w900,
-                                color: const Color(0xFF0F172A),
+                                color: _textPrimary,
                                 height: 1.0,
                               ),
                             ),
@@ -3923,7 +4052,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                               style: GoogleFonts.inter(
                                 fontSize: 8.5,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF64748B),
+                                color: _textSecondary,
                                 letterSpacing: 0.4,
                               ),
                             ),
@@ -3956,7 +4085,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                             letterSpacing: 0.5,
                           ),
                         ),
@@ -3968,7 +4097,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                           ),
                         ),
                       ],
@@ -3997,7 +4126,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                             letterSpacing: 0.5,
                           ),
                         ),
@@ -4017,7 +4146,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
-                            color: const Color(0xFF0F172A),
+                            color: _textPrimary,
                             letterSpacing: -0.4,
                           ),
                         ),
@@ -4027,7 +4156,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                             letterSpacing: 0.5,
                           ),
                         ),
@@ -4047,7 +4176,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                               height: 7,
                               decoration: BoxDecoration(
                                 color: (isLoading || isError || quota == null)
-                                    ? const Color(0xFF94A3B8)
+                                    ? _textMuted
                                     : quota.statusColor,
                                 shape: BoxShape.circle,
                               ),
@@ -4061,7 +4190,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                                 fontSize: 20,
                                 fontWeight: FontWeight.w900,
                                 color: (isLoading || isError || quota == null)
-                                    ? const Color(0xFF94A3B8)
+                                    ? _textMuted
                                     : quota.statusColor,
                                 letterSpacing: -0.4,
                               ),
@@ -4076,7 +4205,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 9,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                             height: 1.25,
                             letterSpacing: 0.3,
                           ),
@@ -4108,9 +4237,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         Container(
           width: double.infinity,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: _bgCard,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: _borderColor),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.02),
@@ -4136,7 +4265,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         style: GoogleFonts.inter(
                           fontSize: isMobile ? 13 : 14.5,
                           fontWeight: FontWeight.w800,
-                          color: const Color(0xFF0F172A),
+                          color: _textPrimary,
                         ),
                       ),
                     ),
@@ -4147,7 +4276,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         style: GoogleFonts.inter(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF64748B),
+                          color: _textSecondary,
                           letterSpacing: 0.5,
                         ),
                       ),
@@ -4161,7 +4290,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                             letterSpacing: 0.5,
                           ),
                         ),
@@ -4170,7 +4299,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   ],
                 ),
               ),
-              const Divider(height: 1, color: Color(0xFFF1F5F9)),
+              Divider(height: 1, color: _dividerColor),
 
               // Category Rows dynamically computed from live GET /api/mail/storage-quota
               Builder(
@@ -4229,24 +4358,24 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       _buildBnxCategoryRow(
                         icon: LucideIcons.mail,
                         iconColor: const Color(0xFF2563EB),
-                        iconBg: const Color(0xFFEFF6FF),
+                        iconBg: _tintBlueBg,
                         name: 'Emails',
                         used: emailUsed,
                         percent: emailPct,
                         isMobile: isMobile,
                       ),
-                      const Divider(height: 1, color: Color(0xFFF8FAFC)),
+                      Divider(height: 1, color: _bgSubtle),
 
                       _buildBnxCategoryRow(
                         icon: LucideIcons.paperclip,
                         iconColor: const Color(0xFF059669),
-                        iconBg: const Color(0xFFECFDF5),
+                        iconBg: _tintGreenBg,
                         name: 'Attachments',
                         used: attachUsed,
                         percent: attachPct,
                         isMobile: isMobile,
                       ),
-                      const Divider(height: 1, color: Color(0xFFF8FAFC)),
+                      Divider(height: 1, color: _bgSubtle),
 
                       _buildBnxCategoryRow(
                         icon: LucideIcons.trash2,
@@ -4257,34 +4386,34 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         percent: '0%',
                         isMobile: isMobile,
                       ),
-                      const Divider(height: 1, color: Color(0xFFF8FAFC)),
+                      Divider(height: 1, color: _bgSubtle),
 
                       _buildBnxCategoryRow(
                         icon: LucideIcons.send,
                         iconColor: const Color(0xFFEF4444),
-                        iconBg: const Color(0xFFFEF2F2),
+                        iconBg: _tintRedBg,
                         name: 'Sent',
                         used: '0 MB',
                         percent: '0%',
                         isMobile: isMobile,
                       ),
-                      const Divider(height: 1, color: Color(0xFFF8FAFC)),
+                      Divider(height: 1, color: _bgSubtle),
 
                       _buildBnxCategoryRow(
                         icon: LucideIcons.fileText,
                         iconColor: const Color(0xFFD97706),
-                        iconBg: const Color(0xFFFFFBEB),
+                        iconBg: _tintAmberBg,
                         name: 'Drafts',
                         used: draftUsed,
                         percent: draftPct,
                         isMobile: isMobile,
                       ),
-                      const Divider(height: 1, color: Color(0xFFF8FAFC)),
+                      Divider(height: 1, color: _bgSubtle),
 
                       _buildBnxCategoryRow(
                         icon: LucideIcons.folder,
-                        iconColor: const Color(0xFF64748B),
-                        iconBg: const Color(0xFFF1F5F9),
+                        iconColor: _textSecondary,
+                        iconBg: _bgElevated,
                         name: 'Others',
                         used: othersUsed,
                         percent: othersPct,
@@ -4305,9 +4434,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           decoration: BoxDecoration(
-            color: const Color(0xFFEFF6FF),
+            color: _tintBlueBg,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFDBEAFE)),
+            border: Border.all(color: _tintBlueBorder),
           ),
           child: Row(
             children: [
@@ -4319,7 +4448,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF1E40AF),
+                    color: _isDark ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF),
                   ),
                 ),
               ),
@@ -4374,7 +4503,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     style: GoogleFonts.inter(
                       fontSize: isMobile ? 12.5 : 14,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF0F172A),
+                      color: _textPrimary,
                     ),
                   ),
                 ),
@@ -4390,7 +4519,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               style: GoogleFonts.inter(
                 fontSize: isMobile ? 12.5 : 14,
                 fontWeight: FontWeight.w800,
-                color: const Color(0xFF0F172A),
+                color: _textPrimary,
               ),
             ),
           ),
@@ -4406,14 +4535,14 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   style: GoogleFonts.inter(
                     fontSize: isMobile ? 11.5 : 13,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF64748B),
+                    color: _textSecondary,
                   ),
                 ),
                 SizedBox(width: isMobile ? 6 : 10),
                 Icon(
                   LucideIcons.chevronRight,
                   size: isMobile ? 13 : 15,
-                  color: const Color(0xFF94A3B8),
+                  color: _textMuted,
                 ),
               ],
             ),
@@ -4437,7 +4566,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 'Storage Management',
                 style: GoogleFonts.inter(
                   fontSize: 12,
-                  color: const Color(0xFF64748B),
+                  color: _textSecondary,
                 ),
               ),
             ),
@@ -4445,7 +4574,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               '  >  ',
               style: GoogleFonts.inter(
                 fontSize: 12,
-                color: const Color(0xFF94A3B8),
+                color: _textMuted,
               ),
             ),
             Text(
@@ -4453,7 +4582,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               style: GoogleFonts.inter(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF0F172A),
+                color: _textPrimary,
               ),
             ),
           ],
@@ -4464,7 +4593,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           style: GoogleFonts.inter(
             fontSize: isMobile ? 20 : 24,
             fontWeight: FontWeight.w800,
-            color: const Color(0xFF0F172A),
+            color: _textPrimary,
             letterSpacing: -0.4,
           ),
         ),
@@ -4473,7 +4602,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           'Track how your 1 GB storage is used in Cliks.',
           style: GoogleFonts.inter(
             fontSize: isMobile ? 12 : 13,
-            color: const Color(0xFF64748B),
+            color: _textSecondary,
           ),
         ),
       ],
@@ -4511,9 +4640,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: _bgCard,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: _borderColor),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -4522,17 +4651,17 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               'Last Updated: $_lastUpdatedText',
               style: GoogleFonts.inter(
                 fontSize: 11.5,
-                color: const Color(0xFF64748B),
+                color: _textSecondary,
               ),
             ),
             const SizedBox(width: 6),
             AnimatedRotation(
               turns: _isRefreshing ? 1.0 : 0.0,
               duration: const Duration(milliseconds: 600),
-              child: const Icon(
+              child: Icon(
                 LucideIcons.refreshCw,
                 size: 12,
-                color: Color(0xFF64748B),
+                color: _textSecondary,
               ),
             ),
           ],
@@ -4582,9 +4711,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           width: double.infinity,
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: _bgCard,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: _borderColor),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.02),
@@ -4605,7 +4734,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       painter: _DonutRingPainter(
                         progress: 0.0,
                         color: const Color(0xFF2563EB),
-                        trackColor: const Color(0xFFF1F5F9),
+                        trackColor: _bgElevated,
                       ),
                       child: const SizedBox.shrink(),
                     ),
@@ -4632,7 +4761,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                             letterSpacing: 0.5,
                           ),
                         ),
@@ -4642,7 +4771,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                           ),
                         ),
                       ],
@@ -4669,7 +4798,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                             letterSpacing: 0.5,
                           ),
                         ),
@@ -4687,7 +4816,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
-                            color: const Color(0xFF0F172A),
+                            color: _textPrimary,
                             letterSpacing: -0.4,
                           ),
                         ),
@@ -4697,7 +4826,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                             letterSpacing: 0.5,
                           ),
                         ),
@@ -4738,7 +4867,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 9,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                             height: 1.25,
                             letterSpacing: 0.3,
                           ),
@@ -4767,31 +4896,36 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         const SizedBox(height: 24),
 
         // ─── TYPICAL STORAGE SHARE TABLE CARD ───
-        Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.02),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
+        LayoutBuilder(
+          builder: (context, tableConstraints) {
+            final double tableWidth = isMobile
+                ? (tableConstraints.maxWidth > 540
+                      ? tableConstraints.maxWidth
+                      : 540)
+                : tableConstraints.maxWidth;
+            return Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: _bgCard,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: _borderColor),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.02),
+                    blurRadius: 10,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
-            ],
-          ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: isMobile
-                ? const BouncingScrollPhysics()
-                : const NeverScrollableScrollPhysics(),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: isMobile ? 540 : 0),
-              child: SizedBox(
-                width: isMobile ? 540 : null,
-                child: Column(
-                  children: [
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: isMobile
+                    ? const BouncingScrollPhysics()
+                    : const NeverScrollableScrollPhysics(),
+                child: SizedBox(
+                  width: tableWidth,
+                  child: Column(
+                    children: [
                     // Header Row
                     Padding(
                       padding: const EdgeInsets.symmetric(
@@ -4807,7 +4941,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                               style: GoogleFonts.inter(
                                 fontSize: 14.5,
                                 fontWeight: FontWeight.w800,
-                                color: const Color(0xFF0F172A),
+                                color: _textPrimary,
                               ),
                             ),
                           ),
@@ -4818,7 +4952,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                               style: GoogleFonts.inter(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF64748B),
+                                color: _textSecondary,
                                 letterSpacing: 0.5,
                               ),
                             ),
@@ -4830,7 +4964,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                               style: GoogleFonts.inter(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF64748B),
+                                color: _textSecondary,
                                 letterSpacing: 0.5,
                               ),
                             ),
@@ -4838,56 +4972,56 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         ],
                       ),
                     ),
-                    const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                    Divider(height: 1, color: _dividerColor),
 
                     // Category Share Rows
                     _buildCliksShareRow(
                       dotColor: const Color(0xFF2563EB),
                       name: 'Books & Accounting',
                       percent: '35%',
-                      badgeBg: const Color(0xFFEFF6FF),
+                      badgeBg: _tintBlueBg,
                       badgeText: const Color(0xFF2563EB),
                       fileTypes:
                           'Sales Invoices, Purchase Bills, Money Trackers',
                     ),
-                    const Divider(height: 1, color: Color(0xFFF8FAFC)),
+                    Divider(height: 1, color: _bgSubtle),
 
                     _buildCliksShareRow(
                       dotColor: const Color(0xFF10B981),
                       name: 'Finance & Investments',
                       percent: '25%',
-                      badgeBg: const Color(0xFFECFDF5),
+                      badgeBg: _tintGreenBg,
                       badgeText: const Color(0xFF059669),
                       fileTypes:
                           'Wallet Statements, Bank Accounts, Portfolio Docs',
                     ),
-                    const Divider(height: 1, color: Color(0xFFF8FAFC)),
+                    Divider(height: 1, color: _bgSubtle),
 
                     _buildCliksShareRow(
                       dotColor: const Color(0xFF8B5CF6),
                       name: 'Tax & Deductions',
                       percent: '20%',
-                      badgeBg: const Color(0xFFF5F3FF),
+                      badgeBg: _tintPurpleBg,
                       badgeText: const Color(0xFF7C3AED),
                       fileTypes: 'ITR Worksheets, Form 16, Audit Files',
                     ),
-                    const Divider(height: 1, color: Color(0xFFF8FAFC)),
+                    Divider(height: 1, color: _bgSubtle),
 
                     _buildCliksShareRow(
                       dotColor: const Color(0xFFF59E0B),
                       name: 'People & Reminders',
                       percent: '10%',
-                      badgeBg: const Color(0xFFFFFBEB),
+                      badgeBg: _tintAmberBg,
                       badgeText: const Color(0xFFD97706),
                       fileTypes: 'Contact Records, Reminders, Debt Statements',
                     ),
-                    const Divider(height: 1, color: Color(0xFFF8FAFC)),
+                    Divider(height: 1, color: _bgSubtle),
 
                     _buildCliksShareRow(
                       dotColor: const Color(0xFF0284C7),
                       name: 'Social & Media',
                       percent: '10%',
-                      badgeBg: const Color(0xFFF0F9FF),
+                      badgeBg: _tintBlueBg,
                       badgeText: const Color(0xFF0284C7),
                       fileTypes:
                           'Profile Photos, Media Posts, Trading Attachments',
@@ -4896,7 +5030,8 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 ),
               ),
             ),
-          ),
+          );
+          },
         ),
 
         const SizedBox(height: 24),
@@ -4906,9 +5041,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           decoration: BoxDecoration(
-            color: const Color(0xFFEFF6FF),
+            color: _tintBlueBg,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFDBEAFE)),
+            border: Border.all(color: _tintBlueBorder),
           ),
           child: Row(
             children: [
@@ -4920,7 +5055,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF1E40AF),
+                    color: _isDark ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF),
                   ),
                 ),
               ),
@@ -4964,7 +5099,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     style: GoogleFonts.inter(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF0F172A),
+                      color: _textPrimary,
                     ),
                   ),
                 ),
@@ -5006,7 +5141,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               style: GoogleFonts.inter(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
-                color: const Color(0xFF475569),
+                color: _textBody,
               ),
             ),
           ),
@@ -5105,7 +5240,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           style: GoogleFonts.inter(
             fontSize: 10,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF64748B),
+            color: _textSecondary,
             letterSpacing: 0.6,
           ),
         ),
@@ -5118,7 +5253,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             final cardBnx = _buildRecycleSummaryCard(
               title: 'Bnx mail',
               iconWidget: _buildBnxMailLogo(size: 20),
-              iconBgColor: const Color(0xFFEFF6FF),
+              iconBgColor: _tintBlueBg,
               deletedCount: bnxCount,
               sizeText: bnxSize > 0
                   ? '${bnxSize.toStringAsFixed(1)} MB'
@@ -5135,7 +5270,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             final cardCliksBiz = _buildRecycleSummaryCard(
               title: 'Cliks Business',
               iconWidget: _buildCliksBusinessLogo(size: 18),
-              iconBgColor: const Color(0xFFF5F3FF),
+              iconBgColor: _tintPurpleBg,
               deletedCount: cliksBizCount,
               sizeText: cliksBizSize > 0
                   ? '${cliksBizSize.toStringAsFixed(1)} MB'
@@ -5196,9 +5331,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         Container(
           width: double.infinity,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: _bgCard,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: _borderColor),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.02),
@@ -5226,7 +5361,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       style: GoogleFonts.inter(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: const Color(0xFF0F172A),
+                        color: _textPrimary,
                       ),
                     ),
                     Text(
@@ -5234,7 +5369,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       style: GoogleFonts.inter(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF64748B),
+                        color: _textSecondary,
                         letterSpacing: 0.5,
                       ),
                     ),
@@ -5249,7 +5384,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               ),
 
               // Full-width divider line under tabs
-              const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+              Divider(height: 1, thickness: 1, color: _dividerColor),
 
               // Card Content: Empty state or items list
               if (filtered.isEmpty)
@@ -5259,10 +5394,10 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(
+                        Icon(
                           LucideIcons.trash2,
                           size: 44,
-                          color: Color(0xFF94A3B8),
+                          color: _textMuted,
                         ),
                         const SizedBox(height: 16),
                         Text(
@@ -5270,7 +5405,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                           ),
                         ),
                       ],
@@ -5313,9 +5448,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
   }) {
     final cardContent = Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _bgCard,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: _borderColor),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -5359,7 +5494,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       style: GoogleFonts.inter(
                         fontSize: 14.5,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF0F172A),
+                        color: _textPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -5367,21 +5502,25 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       '$deletedCount deleted items',
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        color: const Color(0xFF64748B),
+                        color: _textSecondary,
                       ),
                     ),
                     const SizedBox(height: 14),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          sizeText,
-                          style: GoogleFonts.inter(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: accentColor,
+                        Expanded(
+                          child: Text(
+                            sizeText,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: accentColor,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 8),
                         InkWell(
                           onTap: onTapViewDetails,
                           borderRadius: BorderRadius.circular(6),
@@ -5424,9 +5563,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
     ];
 
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(
-          bottom: BorderSide(color: Color(0xFFE2E8F0), width: 1.0),
+          bottom: BorderSide(color: _borderColor, width: 1.0),
         ),
       ),
       child: SingleChildScrollView(
@@ -5451,7 +5590,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   border: Border(
                     bottom: BorderSide(
                       color: isSelected
-                          ? const Color(0xFF0F172A)
+                          ? _textPrimary
                           : Colors.transparent,
                       width: 2.0,
                     ),
@@ -5463,8 +5602,8 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     fontSize: 12,
                     fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                     color: isSelected
-                        ? const Color(0xFF0F172A)
-                        : const Color(0xFF64748B),
+                        ? _textPrimary
+                        : _textSecondary,
                     letterSpacing: 0.5,
                   ),
                 ),
@@ -5485,7 +5624,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         : const Color(0xFF0D9488);
 
     IconData fileIcon;
-    Color iconColor = const Color(0xFF64748B);
+    Color iconColor = _textSecondary;
     switch (item.type.toLowerCase()) {
       case 'audio':
         fileIcon = LucideIcons.music;
@@ -5515,9 +5654,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _bgCard,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: _borderColor),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -5537,9 +5676,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: _bgSubtle,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFF1F5F9)),
+                  border: Border.all(color: _bgElevated),
                 ),
                 alignment: Alignment.center,
                 child: Icon(fileIcon, size: 20, color: iconColor),
@@ -5556,7 +5695,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       style: GoogleFonts.inter(
                         fontSize: 14.5,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF0F172A),
+                        color: _textPrimary,
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -5577,28 +5716,28 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           '  •  ',
                           style: GoogleFonts.inter(
                             fontSize: 11,
-                            color: const Color(0xFF94A3B8),
+                            color: _textMuted,
                           ),
                         ),
                         Text(
                           item.type,
                           style: GoogleFonts.inter(
                             fontSize: 12,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                           ),
                         ),
                         Text(
                           '  •  ',
                           style: GoogleFonts.inter(
                             fontSize: 11,
-                            color: const Color(0xFF94A3B8),
+                            color: _textMuted,
                           ),
                         ),
                         Text(
                           item.deletedDate,
                           style: GoogleFonts.inter(
                             fontSize: 12,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                           ),
                         ),
                       ],
@@ -5612,7 +5751,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 style: GoogleFonts.inter(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
+                  color: _textPrimary,
                 ),
               ),
             ],
@@ -5628,17 +5767,22 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 'Retention',
                 style: GoogleFonts.inter(
                   fontSize: 11.5,
-                  color: const Color(0xFF64748B),
+                  color: _textSecondary,
                 ),
               ),
-              Text(
-                '${item.daysRemaining} days remaining',
-                style: GoogleFonts.inter(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: isExpiringSoon
-                      ? const Color(0xFFDC2626)
-                      : const Color(0xFF64748B),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  '${item.daysRemaining} days remaining',
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: GoogleFonts.inter(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: isExpiringSoon
+                        ? const Color(0xFFDC2626)
+                        : _textSecondary,
+                  ),
                 ),
               ),
             ],
@@ -5652,7 +5796,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               height: 3.5,
               child: LinearProgressIndicator(
                 value: progress,
-                backgroundColor: const Color(0xFFF1F5F9),
+                backgroundColor: _bgElevated,
                 valueColor: AlwaysStoppedAnimation<Color>(
                   isExpiringSoon
                       ? const Color(0xFFEF4444)
@@ -5696,26 +5840,26 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     vertical: 7,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: _bgCard,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFCBD5E1)),
+                    border: Border.all(color: _borderStrong),
                   ),
                   child: Text(
                     'Restore',
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF0F172A),
+                      color: _textPrimary,
                     ),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               PopupMenuButton<String>(
-                icon: const Icon(
+                icon: Icon(
                   LucideIcons.moreVertical,
                   size: 16,
-                  color: Color(0xFF94A3B8),
+                  color: _textMuted,
                 ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -5828,7 +5972,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             'Showing $startItem-$endItem of $totalFilteredItems',
             style: GoogleFonts.inter(
               fontSize: 12.5,
-              color: const Color(0xFF64748B),
+              color: _textSecondary,
             ),
           ),
           SingleChildScrollView(
@@ -5846,12 +5990,12 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: _bgCard,
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(
                         color: _recycleCurrentPage > 1
-                            ? const Color(0xFFE2E8F0)
-                            : const Color(0xFFF1F5F9),
+                            ? _borderColor
+                            : _bgElevated,
                       ),
                     ),
                     alignment: Alignment.center,
@@ -5859,8 +6003,8 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       LucideIcons.chevronLeft,
                       size: 14,
                       color: _recycleCurrentPage > 1
-                          ? const Color(0xFF334155)
-                          : const Color(0xFFCBD5E1),
+                          ? _textBody
+                          : _borderStrong,
                     ),
                   ),
                 ),
@@ -5876,13 +6020,13 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       height: 28,
                       decoration: BoxDecoration(
                         color: p == _recycleCurrentPage
-                            ? const Color(0xFF0F172A)
-                            : Colors.white,
+                            ? (_isDark ? const Color(0xFF2563EB) : const Color(0xFF0F172A))
+                            : _bgCard,
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
                           color: p == _recycleCurrentPage
-                              ? const Color(0xFF0F172A)
-                              : const Color(0xFFE2E8F0),
+                              ? (_isDark ? const Color(0xFF2563EB) : const Color(0xFF0F172A))
+                              : _borderColor,
                         ),
                       ),
                       alignment: Alignment.center,
@@ -5893,7 +6037,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           fontWeight: FontWeight.bold,
                           color: p == _recycleCurrentPage
                               ? Colors.white
-                              : const Color(0xFF334155),
+                              : _textBody,
                         ),
                       ),
                     ),
@@ -5911,12 +6055,12 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: _bgCard,
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(
                         color: _recycleCurrentPage < totalPages
-                            ? const Color(0xFFE2E8F0)
-                            : const Color(0xFFF1F5F9),
+                            ? _borderColor
+                            : _bgElevated,
                       ),
                     ),
                     alignment: Alignment.center,
@@ -5924,8 +6068,8 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       LucideIcons.chevronRight,
                       size: 14,
                       color: _recycleCurrentPage < totalPages
-                          ? const Color(0xFF334155)
-                          : const Color(0xFFCBD5E1),
+                          ? _textBody
+                          : _borderStrong,
                     ),
                   ),
                 ),
@@ -6313,7 +6457,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   'Storage Management',
                   style: GoogleFonts.inter(
                     fontSize: 12,
-                    color: const Color(0xFF64748B),
+                    color: _textSecondary,
                   ),
                 ),
               ),
@@ -6321,7 +6465,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 '  ›  ',
                 style: GoogleFonts.inter(
                   fontSize: 12,
-                  color: const Color(0xFF94A3B8),
+                  color: _textMuted,
                 ),
               ),
               Text(
@@ -6329,7 +6473,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFF0F172A),
+                  color: _textPrimary,
                 ),
               ),
             ],
@@ -6343,7 +6487,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           style: GoogleFonts.inter(
             fontSize: isMobile ? 20 : 24,
             fontWeight: FontWeight.w800,
-            color: const Color(0xFF0F172A),
+            color: _textPrimary,
             letterSpacing: -0.4,
           ),
         ),
@@ -6352,7 +6496,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           'Manage storage boundaries and partition sizing limits',
           style: GoogleFonts.inter(
             fontSize: 13,
-            color: const Color(0xFF64748B),
+            color: _textSecondary,
           ),
         ),
         const SizedBox(height: 6),
@@ -6367,12 +6511,14 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               ),
             ),
             const SizedBox(width: 6),
-            Text(
-              _manageAppsStatusText,
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF059669),
+            Expanded(
+              child: Text(
+                _manageAppsStatusText,
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF059669),
+                ),
               ),
             ),
           ],
@@ -6384,9 +6530,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         Container(
           padding: EdgeInsets.all(isMobile ? 16 : 22),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: _bgCard,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: _borderColor),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.02),
@@ -6405,9 +6551,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEFF6FF),
+                            color: _tintBlueBg,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFBFDBFE)),
+                            border: Border.all(color: _tintBlueBorder),
                           ),
                           alignment: Alignment.center,
                           child: const Icon(
@@ -6426,7 +6572,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                                 style: GoogleFonts.inter(
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,
-                                  color: const Color(0xFF0F172A),
+                                  color: _textPrimary,
                                 ),
                               ),
                               const SizedBox(height: 6),
@@ -6437,10 +6583,10 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                                   horizontal: 12,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: _bgCard,
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(
-                                    color: const Color(0xFFCBD5E1),
+                                    color: _borderStrong,
                                   ),
                                 ),
                                 alignment: Alignment.centerLeft,
@@ -6450,7 +6596,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                                   style: GoogleFonts.inter(
                                     fontSize: 14,
                                     fontWeight: FontWeight.bold,
-                                    color: const Color(0xFF0F172A),
+                                    color: _textPrimary,
                                   ),
                                   decoration: const InputDecoration(
                                     border: InputBorder.none,
@@ -6465,18 +6611,22 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                    Divider(height: 1, color: _dividerColor),
                     const SizedBox(height: 12),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Unallocated Space:',
-                          style: GoogleFonts.inter(
-                            fontSize: 12,
-                            color: const Color(0xFF64748B),
+                        Expanded(
+                          child: Text(
+                            'Unallocated Space:',
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              color: _textSecondary,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
                           '2 GB',
                           style: GoogleFonts.inter(
@@ -6495,9 +6645,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
+                        color: _tintBlueBg,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFBFDBFE)),
+                        border: Border.all(color: _tintBlueBorder),
                       ),
                       alignment: Alignment.center,
                       child: const Icon(
@@ -6515,7 +6665,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF0F172A),
+                            color: _textPrimary,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -6524,9 +6674,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           height: 36,
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: _bgCard,
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFCBD5E1)),
+                            border: Border.all(color: _borderStrong),
                           ),
                           alignment: Alignment.centerLeft,
                           child: TextField(
@@ -6535,7 +6685,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                             style: GoogleFonts.inter(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF0F172A),
+                              color: _textPrimary,
                             ),
                             decoration: const InputDecoration(
                               border: InputBorder.none,
@@ -6554,7 +6704,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           'Unallocated Space:',
                           style: GoogleFonts.inter(
                             fontSize: 12,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -6580,7 +6730,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           style: GoogleFonts.inter(
             fontSize: 14,
             fontWeight: FontWeight.bold,
-            color: const Color(0xFF0F172A),
+            color: _textPrimary,
           ),
         ),
         const SizedBox(height: 14),
@@ -6592,19 +6742,19 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             final cardBnx = _buildConnectedAppCard(
               title: 'Bnx mail',
               iconWidget: _buildBnxMailLogo(size: 22),
-              iconBgColor: const Color(0xFFEFF6FF),
+              iconBgColor: _tintBlueBg,
               onTap: () => setState(() => _activeTab = _StorageTab.bnxMail),
             );
             final cardCliks = _buildConnectedAppCard(
               title: 'Cliks',
               iconWidget: _buildCliksLogo(size: 20),
-              iconBgColor: const Color(0xFFF0FDF4),
+              iconBgColor: _tintGreenBg,
               onTap: () => setState(() => _activeTab = _StorageTab.cliks),
             );
             final cardCliksBiz = _buildConnectedAppCard(
               title: 'Cliks Business',
               iconWidget: _buildCliksBusinessLogo(size: 20),
-              iconBgColor: const Color(0xFFF0FDF4),
+              iconBgColor: _tintGreenBg,
               onTap: () =>
                   setState(() => _activeTab = _StorageTab.cliksBusiness),
             );
@@ -6710,9 +6860,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: _bgCard,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: _borderColor),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.02),
@@ -6744,14 +6894,14 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
+                  color: _textPrimary,
                 ),
               ),
             ),
-            const Icon(
+            Icon(
               LucideIcons.externalLink,
               size: 16,
-              color: Color(0xFF94A3B8),
+              color: _textMuted,
             ),
           ],
         ),
@@ -6802,9 +6952,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 const SizedBox(height: 16),
                 Container(
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: _bgCard,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: _borderColor),
                   ),
                   padding: const EdgeInsets.all(16),
                   child: _getSettingsSubSectionContent(isMobile: true),
@@ -6829,7 +6979,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       'Storage Management',
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        color: const Color(0xFF64748B),
+                        color: _textSecondary,
                       ),
                     ),
                   ),
@@ -6837,7 +6987,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     '  ›  ',
                     style: GoogleFonts.inter(
                       fontSize: 12,
-                      color: const Color(0xFF94A3B8),
+                      color: _textMuted,
                     ),
                   ),
                   Text(
@@ -6845,7 +6995,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF0F172A),
+                      color: _textPrimary,
                     ),
                   ),
                 ],
@@ -6856,9 +7006,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               Expanded(
                 child: Container(
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: _bgCard,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: _borderColor),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Row(
@@ -6867,9 +7017,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       // Fixed Left Sub-Navigation for Settings
                       Container(
                         width: 250,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           border: Border(
-                            right: BorderSide(color: Color(0xFFE2E8F0), width: 1.0),
+                            right: BorderSide(color: _borderColor, width: 1.0),
                           ),
                         ),
                         child: SingleChildScrollView(
@@ -6883,7 +7033,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                                 style: GoogleFonts.inter(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF94A3B8),
+                                  color: _textMuted,
                                   letterSpacing: 0.6,
                                 ),
                               ),
@@ -6956,12 +7106,12 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF2563EB) : Colors.white,
+          color: isSelected ? const Color(0xFF2563EB) : _bgCard,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isSelected
                 ? const Color(0xFF2563EB)
-                : const Color(0xFFE2E8F0),
+                : _borderColor,
           ),
         ),
         child: Row(
@@ -6970,7 +7120,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             Icon(
               icon,
               size: 15,
-              color: isSelected ? Colors.white : const Color(0xFF64748B),
+              color: isSelected ? Colors.white : _textSecondary,
             ),
             const SizedBox(width: 6),
             Text(
@@ -6978,7 +7128,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               style: GoogleFonts.inter(
                 fontSize: 12.5,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected ? Colors.white : const Color(0xFF334155),
+                color: isSelected ? Colors.white : _textBody,
               ),
             ),
           ],
@@ -7026,7 +7176,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 Icon(
                   icon,
                   size: 16,
-                  color: isSelected ? Colors.white : const Color(0xFF475569),
+                  color: isSelected ? Colors.white : _textBody,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -7037,7 +7187,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       fontWeight: FontWeight.bold,
                       color: isSelected
                           ? Colors.white
-                          : const Color(0xFF0F172A),
+                          : _textPrimary,
                     ),
                   ),
                 ),
@@ -7052,7 +7202,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   fontSize: 11,
                   color: isSelected
                       ? Colors.white.withValues(alpha: 0.85)
-                      : const Color(0xFF64748B),
+                      : _textSecondary,
                 ),
               ),
             ),
@@ -7072,7 +7222,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           style: GoogleFonts.inter(
             fontSize: 24,
             fontWeight: FontWeight.w800,
-            color: const Color(0xFF0F172A),
+            color: _textPrimary,
             letterSpacing: -0.4,
           ),
         ),
@@ -7081,7 +7231,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           'Manage your workspace preferences',
           style: GoogleFonts.inter(
             fontSize: 13,
-            color: const Color(0xFF64748B),
+            color: _textSecondary,
           ),
         ),
         const SizedBox(height: 6),
@@ -7125,7 +7275,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     style: GoogleFonts.inter(
                       fontSize: 13.5,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: _textPrimary,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -7155,9 +7305,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: _bgCard,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFCBD5E1)),
+                      border: Border.all(color: _borderStrong),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -7167,14 +7317,14 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF0F172A),
+                            color: _textPrimary,
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Icon(
+                        Icon(
                           LucideIcons.chevronDown,
                           size: 14,
-                          color: Color(0xFF64748B),
+                          color: _textSecondary,
                         ),
                       ],
                     ),
@@ -7200,7 +7350,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     style: GoogleFonts.inter(
                       fontSize: 13.5,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: _textPrimary,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -7224,7 +7374,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 ),
               ],
             ),
-            const Divider(height: 24, color: Color(0xFFF1F5F9)),
+            Divider(height: 24, color: _dividerColor),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -7234,7 +7384,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     style: GoogleFonts.inter(
                       fontSize: 13.5,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: _textPrimary,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -7265,9 +7415,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: _bgCard,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFCBD5E1)),
+                      border: Border.all(color: _borderStrong),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -7277,14 +7427,14 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF0F172A),
+                            color: _textPrimary,
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Icon(
+                        Icon(
                           LucideIcons.chevronDown,
                           size: 14,
-                          color: Color(0xFF64748B),
+                          color: _textSecondary,
                         ),
                       ],
                     ),
@@ -7292,7 +7442,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 ),
               ],
             ),
-            const Divider(height: 24, color: Color(0xFFF1F5F9)),
+            Divider(height: 24, color: _dividerColor),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -7302,7 +7452,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     style: GoogleFonts.inter(
                       fontSize: 13.5,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: _textPrimary,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -7316,7 +7466,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 ),
               ],
             ),
-            const Divider(height: 24, color: Color(0xFFF1F5F9)),
+            Divider(height: 24, color: _dividerColor),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -7326,7 +7476,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     style: GoogleFonts.inter(
                       fontSize: 13.5,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: _textPrimary,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -7353,99 +7503,117 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
+                  flex: 2,
                   child: Text(
                     'Default View',
                     style: GoogleFonts.inter(
                       fontSize: 13.5,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: _textPrimary,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 const SizedBox(width: 8),
-                PopupMenuButton<String>(
-                  initialValue: _selectedDefaultView,
-                  onSelected: (val) =>
-                      setState(() => _selectedDefaultView = val),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  itemBuilder: (context) =>
-                      ['Storage Overview', 'App Breakdown', 'Activity Stream']
-                          .map(
-                            (v) => PopupMenuItem(
-                              value: v,
+                Flexible(
+                  flex: 3,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: PopupMenuButton<String>(
+                      initialValue: _selectedDefaultView,
+                      onSelected: (val) =>
+                          setState(() => _selectedDefaultView = val),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      itemBuilder: (context) =>
+                          ['Storage Overview', 'App Breakdown', 'Activity Stream']
+                              .map(
+                                (v) => PopupMenuItem(
+                                  value: v,
+                                  child: Text(
+                                    v,
+                                    style: GoogleFonts.inter(fontSize: 12.5),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _bgCard,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: _borderStrong),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
                               child: Text(
-                                v,
-                                style: GoogleFonts.inter(fontSize: 12.5),
+                                _selectedDefaultView,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: _textPrimary,
+                                ),
                               ),
                             ),
-                          )
-                          .toList(),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFCBD5E1)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _selectedDefaultView,
-                          style: GoogleFonts.inter(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF0F172A),
-                          ),
+                            const SizedBox(width: 6),
+                            Icon(
+                              LucideIcons.chevronDown,
+                              size: 14,
+                              color: _textSecondary,
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        const Icon(
-                          LucideIcons.chevronDown,
-                          size: 14,
-                          color: Color(0xFF64748B),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
-            const Divider(height: 24, color: Color(0xFFF1F5F9)),
+            Divider(height: 24, color: _dividerColor),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Show Application Status',
-                  style: GoogleFonts.inter(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
+                Expanded(
+                  child: Text(
+                    'Show Application Status',
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 _buildToggleIndicator(
                   isOn: _showAppStatus,
                   onTap: () => setState(() => _showAppStatus = !_showAppStatus),
                 ),
               ],
             ),
-            const Divider(height: 24, color: Color(0xFFF1F5F9)),
+            Divider(height: 24, color: _dividerColor),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Show Recent Activity',
-                  style: GoogleFonts.inter(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
+                Expanded(
+                  child: Text(
+                    'Show Recent Activity',
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 _buildToggleIndicator(
                   isOn: _showRecentActivity,
                   onTap: () => setState(
@@ -7454,18 +7622,22 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 ),
               ],
             ),
-            const Divider(height: 24, color: Color(0xFFF1F5F9)),
+            Divider(height: 24, color: _dividerColor),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Show Storage Alerts',
-                  style: GoogleFonts.inter(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
+                Expanded(
+                  child: Text(
+                    'Show Storage Alerts',
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 _buildToggleIndicator(
                   isOn: _showStorageAlerts,
                   onTap: () =>
@@ -7491,7 +7663,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         style: GoogleFonts.inter(
                           fontSize: 13.5,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
+                          color: _textPrimary,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -7502,20 +7674,17 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           _buildRadioChoice(
                             label: 'Light',
                             isSelected: _selectedTheme == 'Light',
-                            onTap: () =>
-                                setState(() => _selectedTheme = 'Light'),
+                            onTap: () => _applyTheme('Light'),
                           ),
                           _buildRadioChoice(
                             label: 'System',
                             isSelected: _selectedTheme == 'System',
-                            onTap: () =>
-                                setState(() => _selectedTheme = 'System'),
+                            onTap: () => _applyTheme('System'),
                           ),
                           _buildRadioChoice(
                             label: 'Dark',
                             isSelected: _selectedTheme == 'Dark',
-                            onTap: () =>
-                                setState(() => _selectedTheme = 'Dark'),
+                            onTap: () => _applyTheme('Dark'),
                           ),
                         ],
                       ),
@@ -7529,7 +7698,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         style: GoogleFonts.inter(
                           fontSize: 13.5,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
+                          color: _textPrimary,
                         ),
                       ),
                       Row(
@@ -7537,22 +7706,19 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           _buildRadioChoice(
                             label: 'Light',
                             isSelected: _selectedTheme == 'Light',
-                            onTap: () =>
-                                setState(() => _selectedTheme = 'Light'),
+                            onTap: () => _applyTheme('Light'),
                           ),
                           const SizedBox(width: 16),
                           _buildRadioChoice(
                             label: 'System',
                             isSelected: _selectedTheme == 'System',
-                            onTap: () =>
-                                setState(() => _selectedTheme = 'System'),
+                            onTap: () => _applyTheme('System'),
                           ),
                           const SizedBox(width: 16),
                           _buildRadioChoice(
                             label: 'Dark',
                             isSelected: _selectedTheme == 'Dark',
-                            onTap: () =>
-                                setState(() => _selectedTheme = 'Dark'),
+                            onTap: () => _applyTheme('Dark'),
                           ),
                         ],
                       ),
@@ -7564,119 +7730,126 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         const SizedBox(height: 24),
 
         // Bottom Action Buttons: Reset & Save Changes (Image 4)
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _selectedLanguage = 'English';
-                  _selectedStorageUnit = 'GB';
-                  _selectedDecimalPrecision = '2 digits';
-                  _showUsagePercentage = true;
-                  _showAvailableStorage = true;
-                  _selectedDefaultView = 'Storage Overview';
-                  _showAppStatus = true;
-                  _showRecentActivity = true;
-                  _showStorageAlerts = true;
-                  _selectedTheme = 'System';
-                  _settingsStatusText = 'Preferences reset to defaults';
-                });
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Preferences reset to default values.',
-                      style: GoogleFonts.inter(),
-                    ),
-                    backgroundColor: const Color(0xFF334155),
-                    behavior: SnackBarBehavior.floating,
-                    width: 320,
-                  ),
-                );
-              },
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFCBD5E1)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      LucideIcons.rotateCcw,
-                      size: 14,
-                      color: Color(0xFF334155),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Reset',
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF334155),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 12,
+            runSpacing: 10,
+            children: [
+              InkWell(
+                onTap: () {
+                  _applyTheme('System');
+                  setState(() {
+                    _selectedLanguage = 'English';
+                    _selectedStorageUnit = 'GB';
+                    _selectedDecimalPrecision = '2 digits';
+                    _showUsagePercentage = true;
+                    _showAvailableStorage = true;
+                    _selectedDefaultView = 'Storage Overview';
+                    _showAppStatus = true;
+                    _showRecentActivity = true;
+                    _showStorageAlerts = true;
+                    _settingsStatusText = 'Preferences reset to defaults';
+                  });
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Preferences reset to default values.',
+                        style: GoogleFonts.inter(),
                       ),
+                      backgroundColor: _textBody,
+                      behavior: SnackBarBehavior.floating,
+                      width: 320,
                     ),
-                  ],
+                  );
+                },
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _bgCard,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: _borderStrong),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        LucideIcons.rotateCcw,
+                        size: 14,
+                        color: _textBody,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Reset',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: _textBody,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _settingsStatusText = 'Preferences saved successfully';
-                });
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'General preferences saved successfully.',
-                      style: GoogleFonts.inter(),
-                    ),
-                    backgroundColor: const Color(0xFF2563EB),
-                    behavior: SnackBarBehavior.floating,
-                    width: 350,
-                  ),
-                );
-              },
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 22,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB),
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.25),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    const Icon(LucideIcons.save, size: 15, color: Colors.white),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Save Changes',
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
+              InkWell(
+                onTap: () {
+                  _applyTheme(_selectedTheme);
+                  setState(() {
+                    _settingsStatusText = 'Preferences saved successfully';
+                  });
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'General preferences saved successfully.',
+                        style: GoogleFonts.inter(),
                       ),
+                      backgroundColor: const Color(0xFF2563EB),
+                      behavior: SnackBarBehavior.floating,
+                      width: 350,
                     ),
-                  ],
+                  );
+                },
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 22,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2563EB),
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF2563EB).withValues(alpha: 0.25),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(LucideIcons.save, size: 15, color: Colors.white),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Save Changes',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
@@ -7700,7 +7873,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       style: GoogleFonts.inter(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
-                        color: const Color(0xFF0F172A),
+                        color: _textPrimary,
                         letterSpacing: -0.4,
                       ),
                     ),
@@ -7712,9 +7885,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFECFDF5),
+                      color: _tintGreenBg,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFA7F3D0)),
+                      border: Border.all(color: _tintGreenBorder),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -7752,7 +7925,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 'Manage privacy and access to your stored data',
                 style: GoogleFonts.inter(
                   fontSize: 12.5,
-                  color: const Color(0xFF64748B),
+                  color: _textSecondary,
                 ),
               ),
               const SizedBox(height: 6),
@@ -7796,7 +7969,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       style: GoogleFonts.inter(
                         fontSize: 24,
                         fontWeight: FontWeight.w800,
-                        color: const Color(0xFF0F172A),
+                        color: _textPrimary,
                         letterSpacing: -0.4,
                       ),
                     ),
@@ -7805,7 +7978,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       'Manage privacy and access to your stored data',
                       style: GoogleFonts.inter(
                         fontSize: 13,
-                        color: const Color(0xFF64748B),
+                        color: _textSecondary,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -7841,9 +8014,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFECFDF5),
+                  color: _tintGreenBg,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFA7F3D0)),
+                  border: Border.all(color: _tintGreenBorder),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -7885,7 +8058,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           style: GoogleFonts.inter(
             fontSize: 10,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF64748B),
+            color: _textSecondary,
             letterSpacing: 0.6,
           ),
         ),
@@ -7899,9 +8072,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             final card1 = Container(
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: _bgCard,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: _borderColor),
               ),
               child: Column(
                 children: [
@@ -7909,9 +8082,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFECFDF5),
+                      color: _tintGreenBg,
                       shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFFA7F3D0)),
+                      border: Border.all(color: _tintGreenBorder),
                     ),
                     alignment: Alignment.center,
                     child: const Icon(
@@ -7926,7 +8099,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     style: GoogleFonts.inter(
                       fontSize: 32,
                       fontWeight: FontWeight.w900,
-                      color: const Color(0xFF0F172A),
+                      color: _textPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -7945,9 +8118,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             final card2 = Container(
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: _bgCard,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: _borderColor),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -7965,7 +8138,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         style: GoogleFonts.inter(
                           fontSize: 14.5,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
+                          color: _textPrimary,
                         ),
                       ),
                     ],
@@ -7975,28 +8148,28 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     'Your storage is currently private and accessible only to you.',
                     style: GoogleFonts.inter(
                       fontSize: 12.5,
-                      color: const Color(0xFF64748B),
+                      color: _textSecondary,
                     ),
                   ),
                   const SizedBox(height: 16),
                   CustomPaint(
                     size: const Size(double.infinity, 1),
-                    painter: const _DottedLinePainter(color: Color(0xFFCBD5E1)),
+                    painter: _DottedLinePainter(color: _borderStrong),
                   ),
                   const SizedBox(height: 14),
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         LucideIcons.clock,
                         size: 13,
-                        color: Color(0xFF94A3B8),
+                        color: _textMuted,
                       ),
                       const SizedBox(width: 6),
                       Text(
                         'Last checked: Today',
                         style: GoogleFonts.inter(
                           fontSize: 11.5,
-                          color: const Color(0xFF64748B),
+                          color: _textSecondary,
                         ),
                       ),
                     ],
@@ -8030,7 +8203,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           style: GoogleFonts.inter(
             fontSize: 10,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF64748B),
+            color: _textSecondary,
             letterSpacing: 0.6,
           ),
         ),
@@ -8039,9 +8212,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: _bgCard,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: _borderColor),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -8051,7 +8224,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
+                  color: _textPrimary,
                 ),
               ),
               const SizedBox(height: 16),
@@ -8091,7 +8264,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           style: GoogleFonts.inter(
             fontSize: 10,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF64748B),
+            color: _textSecondary,
             letterSpacing: 0.6,
           ),
         ),
@@ -8100,9 +8273,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: _bgCard,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: _borderColor),
           ),
           child: Column(
             children: [
@@ -8110,24 +8283,24 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 title: 'Bnx mail',
                 subtitle: 'Emails & attachments',
                 iconWidget: _buildBnxMailLogo(size: 22),
-                iconBgColor: const Color(0xFFEFF6FF),
+                iconBgColor: _tintBlueBg,
                 onManage: () =>
                     setState(() => _activeTab = _StorageTab.bnxMail),
               ),
-              const Divider(height: 1, color: Color(0xFFF1F5F9)),
+              Divider(height: 1, color: _dividerColor),
               _buildAppAccessRow(
                 title: 'Cliks',
                 subtitle: 'Files & documents',
                 iconWidget: _buildCliksLogo(size: 20),
-                iconBgColor: const Color(0xFFF0FDF4),
+                iconBgColor: _tintGreenBg,
                 onManage: () => setState(() => _activeTab = _StorageTab.cliks),
               ),
-              const Divider(height: 1, color: Color(0xFFF1F5F9)),
+              Divider(height: 1, color: _dividerColor),
               _buildAppAccessRow(
                 title: 'Cliks Business',
                 subtitle: 'Business files',
                 iconWidget: _buildCliksBusinessLogo(size: 20),
-                iconBgColor: const Color(0xFFF0FDF4),
+                iconBgColor: _tintGreenBg,
                 onManage: () =>
                     setState(() => _activeTab = _StorageTab.cliksBusiness),
               ),
@@ -8143,7 +8316,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           style: GoogleFonts.inter(
             fontSize: 10,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF64748B),
+            color: _textSecondary,
             letterSpacing: 0.6,
           ),
         ),
@@ -8165,7 +8338,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             final cardExport = _buildDataControlCard(
               icon: LucideIcons.archive,
               iconColor: const Color(0xFF2563EB),
-              iconBgColor: const Color(0xFFEFF6FF),
+              iconBgColor: _tintBlueBg,
               title: 'Mail Backup & Vault',
               subtitle: 'Manage backups & export archives (/api/vault)',
               actionText: 'Manage Vault',
@@ -8174,7 +8347,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             final cardActivity = _buildDataControlCard(
               icon: LucideIcons.clock,
               iconColor: const Color(0xFF7C3AED),
-              iconBgColor: const Color(0xFFF5F3FF),
+              iconBgColor: _tintPurpleBg,
               title: 'Activity',
               subtitle: '5 audit log entries',
               actionText: 'View',
@@ -8185,7 +8358,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       'Displaying recent storage audit logs.',
                       style: GoogleFonts.inter(),
                     ),
-                    backgroundColor: const Color(0xFF334155),
+                    backgroundColor: _textBody,
                     behavior: SnackBarBehavior.floating,
                     width: 340,
                   ),
@@ -8225,6 +8398,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           children: [
             InkWell(
               onTap: () {
+                _applyTheme(_selectedTheme);
                 setState(() {
                   _settingsStatusText = 'Preferences saved successfully';
                 });
@@ -8297,9 +8471,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
           return Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
             decoration: BoxDecoration(
-              color: const Color(0xFFECFDF5),
+              color: _tintGreenBg,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFA7F3D0)),
+              border: Border.all(color: _tintGreenBorder),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -8390,7 +8564,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                               style: GoogleFonts.inter(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
-                                color: const Color(0xFF0F172A),
+                                color: _textPrimary,
                               ),
                             ),
                           ),
@@ -8405,7 +8579,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                               subtitle,
                               style: GoogleFonts.inter(
                                 fontSize: 12,
-                                color: const Color(0xFF64748B),
+                                color: _textSecondary,
                               ),
                             ),
                           ),
@@ -8450,7 +8624,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF0F172A),
+                        color: _textPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -8458,7 +8632,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       subtitle,
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        color: const Color(0xFF64748B),
+                        color: _textSecondary,
                       ),
                     ),
                   ],
@@ -8472,7 +8646,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     style: GoogleFonts.inter(
                       fontSize: 9.5,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF94A3B8),
+                      color: _textMuted,
                       letterSpacing: 0.5,
                     ),
                   ),
@@ -8501,9 +8675,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _bgCard,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: _borderColor),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -8528,12 +8702,16 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 child: Icon(icon, size: 16, color: iconColor),
               ),
               const SizedBox(width: 10),
-              Text(
-                title,
-                style: GoogleFonts.inter(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: _textPrimary,
+                  ),
                 ),
               ),
             ],
@@ -8543,7 +8721,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             subtitle,
             style: GoogleFonts.inter(
               fontSize: 12,
-              color: const Color(0xFF64748B),
+              color: _textSecondary,
             ),
           ),
           const SizedBox(height: 16),
@@ -8595,9 +8773,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               width: 760,
               constraints: const BoxConstraints(maxHeight: 650),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: _bgCard,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: _borderColor),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.12),
@@ -8621,9 +8799,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEFF6FF),
+                            color: _tintBlueBg,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFBFDBFE)),
+                            border: Border.all(color: _tintBlueBorder),
                           ),
                           child: const Icon(
                             LucideIcons.archive,
@@ -8641,7 +8819,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                                 style: GoogleFonts.inter(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w800,
-                                  color: const Color(0xFF0F172A),
+                                  color: _textPrimary,
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -8649,7 +8827,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                                 'Secure persistent storage for email backups, exports, archives, and encrypted attachments (/api/vault)',
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
-                                  color: const Color(0xFF64748B),
+                                  color: _textSecondary,
                                 ),
                               ),
                             ],
@@ -8657,16 +8835,16 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         ),
                         IconButton(
                           onPressed: () => Navigator.of(ctx).pop(),
-                          icon: const Icon(
+                          icon: Icon(
                             LucideIcons.x,
                             size: 18,
-                            color: Color(0xFF64748B),
+                            color: _textSecondary,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                  Divider(height: 1, color: _dividerColor),
 
                   // Action toolbar
                   Padding(
@@ -8681,7 +8859,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           style: GoogleFonts.inter(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                             letterSpacing: 0.6,
                           ),
                         ),
@@ -8689,20 +8867,20 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         OutlinedButton.icon(
                           onPressed: () =>
                               ref.read(vaultFilesProvider.notifier).refresh(),
-                          icon: const Icon(
+                          icon: Icon(
                             LucideIcons.refreshCw,
                             size: 13,
-                            color: Color(0xFF475569),
+                            color: _textBody,
                           ),
                           label: Text(
                             'Refresh',
                             style: GoogleFonts.inter(
                               fontSize: 12,
-                              color: const Color(0xFF475569),
+                              color: _textBody,
                             ),
                           ),
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Color(0xFFCBD5E1)),
+                            side: BorderSide(color: _borderStrong),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
                               vertical: 8,
@@ -8799,7 +8977,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       ],
                     ),
                   ),
-                  const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                  Divider(height: 1, color: _dividerColor),
 
                   // File list
                   Expanded(
@@ -8857,12 +9035,12 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       horizontal: 24,
                       vertical: 14,
                     ),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFF8FAFC),
+                    decoration: BoxDecoration(
+                      color: _bgSubtle,
                       borderRadius: BorderRadius.vertical(
                         bottom: Radius.circular(16),
                       ),
-                      border: Border(top: BorderSide(color: Color(0xFFF1F5F9))),
+                      border: Border(top: BorderSide(color: _bgElevated)),
                     ),
                     child: Row(
                       children: [
@@ -8876,7 +9054,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           'End-to-end encrypted backup vault. Files are securely archived and retain full MIME fidelity.',
                           style: GoogleFonts.inter(
                             fontSize: 11.5,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                           ),
                         ),
                       ],
@@ -8899,33 +9077,33 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       itemBuilder: (context, index) {
         final file = files[index];
         IconData icon = LucideIcons.file;
-        Color iconColor = const Color(0xFF64748B);
-        Color iconBg = const Color(0xFFF1F5F9);
+        Color iconColor = _textSecondary;
+        Color iconBg = _bgElevated;
 
         if (file.isZip) {
           icon = LucideIcons.archive;
           iconColor = const Color(0xFF2563EB);
-          iconBg = const Color(0xFFEFF6FF);
+          iconBg = _tintBlueBg;
         } else if (file.isCsv) {
           icon = LucideIcons.sheet;
           iconColor = const Color(0xFF059669);
-          iconBg = const Color(0xFFECFDF5);
+          iconBg = _tintGreenBg;
         } else if (file.isPdf) {
           icon = LucideIcons.fileText;
           iconColor = const Color(0xFFEF4444);
-          iconBg = const Color(0xFFFEF2F2);
+          iconBg = _tintRedBg;
         } else if (file.isMailArchive) {
           icon = LucideIcons.mail;
           iconColor = const Color(0xFF7C3AED);
-          iconBg = const Color(0xFFF5F3FF);
+          iconBg = _tintPurpleBg;
         }
 
         return Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: _bgCard,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: _borderColor),
           ),
           child: Row(
             children: [
@@ -8948,7 +9126,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       style: GoogleFonts.inter(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF0F172A),
+                        color: _textPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -8966,7 +9144,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         Text(
                           '•',
                           style: GoogleFonts.inter(
-                            color: const Color(0xFFCBD5E1),
+                            color: _borderStrong,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -8974,7 +9152,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           file.createdAtFormatted,
                           style: GoogleFonts.inter(
                             fontSize: 11,
-                            color: const Color(0xFF64748B),
+                            color: _textSecondary,
                           ),
                         ),
                       ],
@@ -9057,7 +9235,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                           child: Text(
                             'Cancel',
                             style: GoogleFonts.inter(
-                              color: const Color(0xFF64748B),
+                              color: _textSecondary,
                             ),
                           ),
                         ),
@@ -9152,12 +9330,12 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFF8FAFF) : Colors.white,
+          color: isSelected ? _tintBlueBg : _bgCard,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isSelected
                 ? const Color(0xFF2563EB)
-                : const Color(0xFFE2E8F0),
+                : _borderColor,
             width: isSelected ? 1.5 : 1.0,
           ),
         ),
@@ -9168,8 +9346,8 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               height: 32,
               decoration: BoxDecoration(
                 color: isSelected
-                    ? const Color(0xFFEFF6FF)
-                    : const Color(0xFFF8FAFC),
+                    ? _tintBlueBg
+                    : _bgSubtle,
                 borderRadius: BorderRadius.circular(8),
               ),
               alignment: Alignment.center,
@@ -9178,7 +9356,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 size: 16,
                 color: isSelected
                     ? const Color(0xFF2563EB)
-                    : const Color(0xFF64748B),
+                    : _textSecondary,
               ),
             ),
             const SizedBox(width: 12),
@@ -9195,7 +9373,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                       fontWeight: isSelected
                           ? FontWeight.bold
                           : FontWeight.w500,
-                      color: const Color(0xFF0F172A),
+                      color: _textPrimary,
                     ),
                   ),
                   if (badgeText != null)
@@ -9205,7 +9383,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFDBEAFE),
+                        color: _tintBlueBorder,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
@@ -9229,7 +9407,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 border: Border.all(
                   color: isSelected
                       ? const Color(0xFF2563EB)
-                      : const Color(0xFFCBD5E1),
+                      : _borderStrong,
                   width: isSelected ? 2 : 1.5,
                 ),
               ),
@@ -9256,9 +9434,9 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _bgCard,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: _borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -9268,7 +9446,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
             style: GoogleFonts.inter(
               fontSize: 10,
               fontWeight: FontWeight.w700,
-              color: const Color(0xFF64748B),
+              color: _textSecondary,
               letterSpacing: 0.6,
             ),
           ),
@@ -9297,7 +9475,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               size: 15,
               color: isSelected
                   ? const Color(0xFF2563EB)
-                  : const Color(0xFF94A3B8),
+                  : _textMuted,
             ),
             const SizedBox(width: 6),
             Text(
@@ -9306,8 +9484,8 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                 fontSize: 12.5,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                 color: isSelected
-                    ? const Color(0xFF0F172A)
-                    : const Color(0xFF64748B),
+                    ? _textPrimary
+                    : _textSecondary,
               ),
             ),
           ],
@@ -9332,7 +9510,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               width: 6,
               height: 6,
               decoration: BoxDecoration(
-                color: isOn ? const Color(0xFF059669) : const Color(0xFF94A3B8),
+                color: isOn ? const Color(0xFF059669) : _textMuted,
                 shape: BoxShape.circle,
               ),
             ),
@@ -9342,7 +9520,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               style: GoogleFonts.inter(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
-                color: isOn ? const Color(0xFF059669) : const Color(0xFF94A3B8),
+                color: isOn ? const Color(0xFF059669) : _textMuted,
               ),
             ),
           ],
@@ -9493,7 +9671,7 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         borderRadius: BorderRadius.circular(
           size > 24 ? 7 : (size > 18 ? 5 : 4),
         ),
-        border: Border.all(color: const Color(0xFFCBD5E1), width: 0.8),
+        border: Border.all(color: _borderStrong, width: 0.8),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -9751,13 +9929,19 @@ class _DottedLinePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _DottedLinePainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 // ═══════════════════════════════════════════════════════════════
 // CUSTOM PAINTER: STORAGE DISTRIBUTION DONUT GAUGE
 // ═══════════════════════════════════════════════════════════════
 class _StorageDistributionDonutPainter extends CustomPainter {
+  final Color trackColor;
+  const _StorageDistributionDonutPainter({
+    this.trackColor = const Color(0xFFF1F5F9),
+  });
+
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
@@ -9765,7 +9949,7 @@ class _StorageDistributionDonutPainter extends CustomPainter {
 
     // Track
     final trackPaint = Paint()
-      ..color = const Color(0xFFF1F5F9)
+      ..color = trackColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 9.5;
     canvas.drawCircle(center, radius, trackPaint);
@@ -9788,5 +9972,6 @@ class _StorageDistributionDonutPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _StorageDistributionDonutPainter oldDelegate) =>
+      oldDelegate.trackColor != trackColor;
 }

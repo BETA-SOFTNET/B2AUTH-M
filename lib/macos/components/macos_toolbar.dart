@@ -424,28 +424,31 @@ class MacOsToolbar extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
+                  SizedBox(
+                    width: 38,
+                    height: 38,
+                    child: ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Image.asset(
-                      'assets/Auth_img.png',
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const Icon(
-                        Icons.shield_outlined,
-                        color: MacOsTheme.textPrimary,
-                        size: 26,
+                      child: Transform.scale(
+                        scale: 1.72,
+                        child: Image.asset(
+                          'assets/Auth_img.png',
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => const Icon(
+                            Icons.shield_outlined,
+                            color: MacOsTheme.textPrimary,
+                            size: 28,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                   if (!isVeryNarrow) ...[
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     const Text(
                       'B2Auth',
                       style: TextStyle(
-                        fontSize: 18,
+                        fontSize: 19,
                         fontWeight: FontWeight.w800,
                         color: MacOsTheme.textPrimary,
                         letterSpacing: -0.3,

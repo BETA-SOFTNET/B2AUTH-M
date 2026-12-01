@@ -111,12 +111,28 @@ class AppLogoBadge extends StatelessWidget {
     }
 
     if (lower.contains('b2auth') || lower == 'auth') {
-      return whiteLogoContainer(
-        'assets/Auth_img.png',
-        _buildFallback(
-          'B',
-          bg: const Color(0xFFEFF6FF),
-          fg: const Color(0xFF2563EB),
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: isCircular ? BoxShape.circle : BoxShape.rectangle,
+          borderRadius: isCircular ? null : radius,
+          border: Border.all(color: AppColors.border, width: 1),
+        ),
+        child: wrapFrame(
+          Transform.scale(
+            scale: 1.65,
+            child: Image.asset(
+              'assets/Auth_img.png',
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) => _buildFallback(
+                'B',
+                bg: const Color(0xFFEFF6FF),
+                fg: const Color(0xFF2563EB),
+              ),
+            ),
+          ),
         ),
       );
     }

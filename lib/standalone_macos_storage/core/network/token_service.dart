@@ -13,9 +13,11 @@ class TokenService {
   static const _kName = 'bnx_user_name';
   static const _kAvatar = 'bnx_user_avatar';
   static const _kSavedAccountsRegistry = 'bnx_saved_accounts_registry';
+  static const _kThemePreference = 'bnx_storage_theme';
 
   static String? cachedAccessToken;
   static String? cachedEmail;
+  static String? cachedThemePreference;
 
   // ── Resilient Fallback Storage ───────────────────────────────────────────
   static final Map<String, String> _memoryFallback = {};
@@ -464,6 +466,20 @@ class TokenService {
       await _writeKey('access_token', tok);
       await _writeKey(_kAccess, tok);
     }
+  }
+
+  static Future<void> saveThemePreference(String theme) async {
+    cachedThemePreference = theme;
+    await _writeKey(_kThemePreference, theme);
+  }
+
+  static Future<String> getThemePreference() async {
+    final val = await _readKey(_kThemePreference);
+    if (val == 'Light' || val == 'Dark' || val == 'System') {
+      cachedThemePreference = val;
+      return val!;
+    }
+    return cachedThemePreference ?? 'System';
   }
 
   static Future<void> clearAll() async {

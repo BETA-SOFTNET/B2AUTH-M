@@ -79,11 +79,11 @@ class Sidebar extends StatelessWidget {
               child: Row(
                 children: [
                   Container(
-                    width: 34,
-                    height: 34,
+                    width: 38,
+                    height: 38,
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(9),
+                      borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: AppColors.primary.withValues(alpha: 0.12),
                         width: 1,
@@ -97,9 +97,9 @@ class Sidebar extends StatelessWidget {
                       ],
                     ),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(9),
                       child: Transform.scale(
-                        scale: 1.5,
+                        scale: 1.72,
                         child: Image.asset(
                           'assets/Auth_img.png',
                           fit: BoxFit.contain,
@@ -107,7 +107,7 @@ class Sidebar extends StatelessWidget {
                               const Icon(
                                 Icons.shield_outlined,
                                 color: AppColors.primary,
-                                size: 22,
+                                size: 24,
                               ),
                         ),
                       ),
@@ -117,7 +117,7 @@ class Sidebar extends StatelessWidget {
                   Text(
                     'B2Auth',
                     style: AppTextStyles.cardTitle.copyWith(
-                      fontSize: 18,
+                      fontSize: 19,
                       letterSpacing: -0.5,
                       fontWeight: FontWeight.bold,
                     ),

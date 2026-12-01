@@ -131,8 +131,8 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             children: [
               Container(
-                width: 34,
-                height: 34,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(10),
@@ -141,12 +141,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(9),
                   child: Transform.scale(
-                    scale: 1.5,
+                    scale: 1.72,
                     child: Image.asset(
                       'assets/Auth_img.png',
                       fit: BoxFit.contain,
                       errorBuilder: (context, error, stackTrace) =>
-                          Icon(Icons.shield_outlined, color: accentColor, size: 22),
+                          Icon(Icons.shield_outlined, color: accentColor, size: 24),
                     ),
                   ),
                 ),
@@ -155,8 +155,8 @@ class _HomeScreenState extends State<HomeScreen> {
               const Text(
                 'B2Auth',
                 style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
                   letterSpacing: -0.3,
                   color: AppColors.textPrimary,
                 ),
