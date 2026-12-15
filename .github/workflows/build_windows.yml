@@ -1,0 +1,97 @@
+name: Build Windows Release
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build_windows:
+    name: Build Windows Release (x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Enable Windows Desktop
+        run: flutter config --enable-windows-desktop
+
+      - name: Clean Build Artifacts
+        run: flutter clean
+
+      - name: Install Dependencies
+        run: flutter pub get
+
+      - name: Build Windows Release
+        run: flutter build windows --release
+
+      - name: Verify Windows Release Bundle Contents
+        shell: pwsh
+        run: |
+          $releaseDir = "build\windows\x64\runner\Release"
+          if (-not (Test-Path $releaseDir)) {
+            Write-Error "Release directory not found: $releaseDir"
+            exit 1
+          }
+
+          $requiredItems = @(
+            "b2auth.exe",
+            "data",
+            "flutter_windows.dll",
+            "geolocator_windows_plugin.dll",
+            "file_selector_windows_plugin.dll",
+            "url_launcher_windows_plugin.dll",
+            "vcruntime140.dll",
+            "vcruntime140_1.dll",
+            "msvcp140.dll"
+          )
+
+          $missing = @()
+          foreach ($item in $requiredItems) {
+            $fullPath = Join-Path $releaseDir $item
+            if (-not (Test-Path $fullPath)) {
+              $missing += $item
+            } else {
+              Write-Host "Verified: $fullPath"
+            }
+          }
+
+          if ($missing.Count -gt 0) {
+            Write-Error "Missing required files/folders in ${releaseDir}: $($missing -join ', ')"
+            exit 1
+          }
+
+      - name: Package Windows Release Zip
+        shell: pwsh
+        run: |
+          Remove-Item -Path "b2auth_windows_release.zip" -Force -ErrorAction SilentlyContinue
+          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "b2auth_windows_release.zip" -Force
+          if (-not (Test-Path "b2auth_windows_release.zip")) {
+            Write-Error "Failed to create b2auth_windows_release.zip"
+            exit 1
+          }
+          Get-Item "b2auth_windows_release.zip" | Select-Object Name, Length
+
+      - name: Upload Windows Release Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: b2auth_windows_release
+          path: b2auth_windows_release.zip
+          if-no-files-found: error
+          retention-days: 30
