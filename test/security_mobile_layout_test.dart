@@ -30,7 +30,7 @@ void main() {
         lastUsed: DateTime.now(),
       );
 
-  testWidgets('SecurityPage aligns Authentication Factors and 2FA modal cleanly on 360x780 mobile', (tester) async {
+  testWidgets('SecurityPage renders macOS Security Dashboard and 2FA modal cleanly on 360x780 mobile', (tester) async {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -59,18 +59,17 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Authentication Factors'), findsOneWidget);
-    expect(find.text('Authenticator App'), findsOneWidget);
-    expect(find.text('2FA Verification'), findsOneWidget);
-    expect(find.text('SMS Recovery Backup'), findsOneWidget);
-    expect(find.text('Biometric Access'), findsOneWidget);
-    expect(find.text('Zero-Trust Protocol'), findsOneWidget);
+    expect(find.text('Security Dashboard'), findsOneWidget);
+    expect(find.text('SIGNING IN TO B2AUTH'), findsOneWidget);
+    expect(find.text('2-Step Verification'), findsOneWidget);
+    expect(find.text('CLOUD AUTHENTICATOR'), findsOneWidget);
+    expect(find.text('ACTIVE SESSIONS'), findsOneWidget);
+    expect(find.text('THIRD-PARTY APPS WITH ACCOUNT ACCESS'), findsOneWidget);
+    expect(find.text('Enable'), findsOneWidget);
 
-    final switches = find.byType(Switch);
-    expect(switches, findsWidgets);
-    await tester.ensureVisible(switches.first);
+    await tester.ensureVisible(find.text('Enable'));
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(switches.first);
+    await tester.tap(find.text('Enable'));
     for (int i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 150));
     }
@@ -333,8 +332,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('ravi'), findsOneWidget);
 
-      // Open Add Authenticator modal from Authenticator App row
-      final addBtn = find.text('Add Account').first;
+      // Open Add Authenticator modal from Cloud Authenticator header
+      final addBtn = find.text('Add account').first;
       await tester.ensureVisible(addBtn);
       await tester.pump(const Duration(milliseconds: 100));
       await tester.tap(addBtn);
@@ -350,7 +349,9 @@ void main() {
       await tester.enterText(textFields.at(1), 'AWSSECRETKEY9988');
       await tester.pump();
 
-      await tester.tap(find.text('Save Account'));
+      final saveBtn = find.text('Save Account >');
+      await tester.ensureVisible(saveBtn);
+      await tester.tap(saveBtn);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 200));
@@ -598,11 +599,12 @@ void main() {
         await tester.pump(const Duration(milliseconds: 200));
       }
       expect(securityProvider.is2FAEnabled, isTrue);
+      expect(find.text('Enabled'), findsOneWidget);
+      expect(find.text('Disable'), findsOneWidget);
 
-      final switches = find.byType(Switch);
-      await tester.ensureVisible(switches.first);
+      await tester.ensureVisible(find.text('Disable'));
       await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(switches.first);
+      await tester.tap(find.text('Disable'));
       for (int i = 0; i < 4; i++) {
         await tester.pump(const Duration(milliseconds: 150));
       }

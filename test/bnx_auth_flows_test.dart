@@ -228,4 +228,54 @@ void main() {
     ]));
     expect(find.text('Welcome Back'), findsOneWidget);
   });
+
+  testWidgets('Logging into a BUSINESS account goes straight to HomeScreen without BusinessOnboardingScreen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    ApiClient.debugClientFactory = () => MockClient((request) async {
+      if (request.url.path == '/api/auth/login') {
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'accessToken': 'biz_login_jwt_123',
+              'refreshToken': 'biz_refresh_123',
+              'user': {
+                'id': 'biz_u_1',
+                'email': 'acme@bnxmail.com',
+                'name': 'Acme Corp',
+                'accountType': 'BUSINESS',
+                'isPrimary': false,
+              },
+            },
+          }),
+          200,
+        );
+      }
+      return http.Response(jsonEncode({'success': true, 'data': []}), 200);
+    });
+
+    await tester.pumpWidget(wrapWithProviders(const LoginScreen()));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.enterText(find.byType(TextField).at(0), 'acme@bnxmail.com');
+    await tester.enterText(find.byType(TextField).at(1), 'SecretPass123');
+    await tester.pump();
+
+    await tester.tap(find.text('Sign In'));
+    for (int i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    expect(find.text('Welcome to Bnx Mail for Business'), findsNothing);
+    expect(find.text('Step 1: Business Profile'), findsNothing);
+    expect(find.text('Admin'), findsOneWidget);
+  });
 }

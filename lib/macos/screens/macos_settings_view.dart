@@ -66,7 +66,7 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
         behavior: SnackBarBehavior.floating,
         backgroundColor: MacOsTheme.brandBlue,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(MacOsTheme.radiusSmall)),
-        width: 380,
+        width: MediaQuery.sizeOf(context).width > 440 ? 380 : null,
       ),
     );
   }
@@ -105,68 +105,76 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
         final double maxWidth = constraints.maxWidth;
         final double hPadding = maxWidth < 650 ? 16.0 : (maxWidth < 950 ? 28.0 : 48.0);
         final double vPadding = maxWidth < 650 ? 20.0 : 36.0;
+        final bool isNarrowHeader = maxWidth < 500;
+
+        final manageAccountBtn = OutlinedButton.icon(
+          onPressed: () {
+            final activeAcc = context.read<AccountProvider>().selectedAccount;
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ManageAccountScreen(
+                  initialTab: 0,
+                  accountEmail: activeAcc?.email,
+                ),
+              ),
+            );
+          },
+          icon: const Icon(Icons.manage_accounts_outlined, size: 16),
+          label: const Text('Manage Account'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFF195BAC),
+            side: const BorderSide(color: Color(0xFF195BAC), width: 1.2),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+
+        const settingsHeaderText = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Account Settings',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+                color: MacOsTheme.textPrimary,
+                letterSpacing: -0.4,
+              ),
+            ),
+            SizedBox(height: 4),
+            Text(
+              'Manage your recovery information and security preferences.',
+              style: TextStyle(
+                fontSize: 14,
+                color: MacOsTheme.textTertiary,
+              ),
+            ),
+          ],
+        );
 
         return SingleChildScrollView(
           padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: vPadding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Header with Manage Account Action Button (Pushed to far right edge)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        Text(
-                          'Account Settings',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w700,
-                            color: MacOsTheme.textPrimary,
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          'Manage your recovery information and security preferences.',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: MacOsTheme.textTertiary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      final activeAcc = context.read<AccountProvider>().selectedAccount;
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => ManageAccountScreen(
-                            initialTab: 0,
-                            accountEmail: activeAcc?.email,
-                          ),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.manage_accounts_outlined, size: 16),
-                    label: const Text('Manage Account'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF195BAC),
-                      side: const BorderSide(color: Color(0xFF195BAC), width: 1.2),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 28),
+              // 1. Header with Manage Account Action Button (Responsive on narrow mobile)
+              if (isNarrowHeader) ...[
+                settingsHeaderText,
+                const SizedBox(height: 14),
+                manageAccountBtn,
+              ] else
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const Expanded(child: settingsHeaderText),
+                    const SizedBox(width: 16),
+                    manageAccountBtn,
+                  ],
+                ),
+              const SizedBox(height: 24),
 
               // 2. Main Content Grid (Two Cards side by side or stacked)
               LayoutBuilder(

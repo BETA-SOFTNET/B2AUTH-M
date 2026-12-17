@@ -29,7 +29,7 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
         behavior: SnackBarBehavior.floating,
         backgroundColor: MacOsTheme.brandBlue,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(MacOsTheme.radiusSmall)),
-        width: 380,
+        width: MediaQuery.sizeOf(context).width > 440 ? 380 : null,
       ),
     );
   }

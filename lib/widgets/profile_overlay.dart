@@ -12,7 +12,7 @@ import 'profile_avatar.dart';
 import 'neumorphic_card.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/notifiers/auth_notifier.dart';
-import '../screens/settings/manage_account_screen.dart';
+import '../manage_account_api_bundle/screens/manage_account_screen.dart';
 
 class ProfileOverlay extends StatelessWidget {
   const ProfileOverlay({super.key});

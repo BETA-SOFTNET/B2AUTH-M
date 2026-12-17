@@ -5,7 +5,6 @@ import '../../manage_account_api_bundle/core/network/token_service.dart';
 import '../../manage_account_api_bundle/data/repositories/user_repository.dart';
 import '../home_screen.dart';
 import 'auth_session_helper.dart';
-import 'business_onboarding_screen.dart';
 import 'forgot_password_screen.dart';
 import 'notifiers/login_notifier.dart';
 import 'register_account_type_screen.dart';
@@ -127,35 +126,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         user: user,
         accountTypeOverride: isBusiness ? 'BUSINESS' : null,
       );
-
-      if (isBusiness && mounted) {
-        bool alreadyOnboarded = await TokenService.isBusinessOnboardingCompleted(
-          newEmail,
-        );
-        if (!alreadyOnboarded && newEmail.contains('@')) {
-          alreadyOnboarded = await TokenService.isBusinessOnboardingCompleted(
-            newEmail.split('@').first,
-          );
-        }
-
-        if (!alreadyOnboarded) {
-          try {
-            alreadyOnboarded = await UserRepository.isBusinessAccountOnboarded(
-              newEmail,
-            ).timeout(const Duration(milliseconds: 1500));
-          } catch (_) {}
-        }
-
-        if (!alreadyOnboarded && mounted) {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(
-              builder: (_) =>
-                  BusinessOnboardingScreen(initialData: {'email': newEmail}),
-            ),
-          );
-          return;
-        }
-      }
 
       if (mounted) {
         Navigator.of(context).pushAndRemoveUntil(

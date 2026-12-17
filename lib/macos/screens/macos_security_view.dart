@@ -187,7 +187,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(MacOsTheme.radiusSmall),
         ),
-        width: 380,
+        width: MediaQuery.sizeOf(context).width > 440 ? 380 : null,
       ),
     );
   }
@@ -354,10 +354,6 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
 
   /// Opens the 2-Step Verification modal fetching real setup details from API POST /users/2fa/setup
   void _show2FaWizard() {
-    final token =
-        context.read<AuthNotifier>().accessToken ??
-        LocalStorageService.getString('access_token') ??
-        '';
     final token = _resolveAccessToken();
     final email =
         context.read<AccountProvider>().selectedAccount?.email ??
@@ -370,7 +366,6 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
       accessToken: token,
       accountEmail: email,
       requireApiSuccess: true,
-      onEnabled: () => securityProvider.enable2FA(),
       onEnabled: () {
         securityProvider.enable2FA();
         if (mounted) {
@@ -718,7 +713,11 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                                       borderRadius: BorderRadius.circular(7),
                                     ),
                                     alignment: Alignment.center,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                    ),
                                     child: Row(
+                                      mainAxisSize: MainAxisSize.min,
                                       mainAxisAlignment:
                                           MainAxisAlignment.center,
                                       children: [
@@ -730,16 +729,20 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                                               : const Color(0xFF64748B),
                                         ),
                                         const SizedBox(width: 6),
-                                        Text(
-                                          'Scan QR Code',
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: activeTab == 0
-                                                ? FontWeight.w600
-                                                : FontWeight.w500,
-                                            color: activeTab == 0
-                                                ? Colors.white
-                                                : const Color(0xFF64748B),
+                                        Flexible(
+                                          child: Text(
+                                            'Scan QR Code',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: activeTab == 0
+                                                  ? FontWeight.w600
+                                                  : FontWeight.w500,
+                                              color: activeTab == 0
+                                                  ? Colors.white
+                                                  : const Color(0xFF64748B),
+                                            ),
                                           ),
                                         ),
                                       ],
@@ -759,7 +762,11 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                                       borderRadius: BorderRadius.circular(7),
                                     ),
                                     alignment: Alignment.center,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                    ),
                                     child: Row(
+                                      mainAxisSize: MainAxisSize.min,
                                       mainAxisAlignment:
                                           MainAxisAlignment.center,
                                       children: [
@@ -771,16 +778,20 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                                               : const Color(0xFF64748B),
                                         ),
                                         const SizedBox(width: 6),
-                                        Text(
-                                          'Manual Entry',
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: activeTab == 1
-                                                ? FontWeight.w600
-                                                : FontWeight.w500,
-                                            color: activeTab == 1
-                                                ? Colors.white
-                                                : const Color(0xFF64748B),
+                                        Flexible(
+                                          child: Text(
+                                            'Manual Entry',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: activeTab == 1
+                                                  ? FontWeight.w600
+                                                  : FontWeight.w500,
+                                              color: activeTab == 1
+                                                  ? Colors.white
+                                                  : const Color(0xFF64748B),
+                                            ),
                                           ),
                                         ),
                                       ],
@@ -1656,42 +1667,12 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                             ],
                           ),
                         ),
-                        ElevatedButton(
-                          onPressed: _show2FaWizard,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: MacOsTheme.brandBlue,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 6,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.shield_rounded,
-                                size: 13,
-                                color: Colors.white,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                security.is2FAEnabled ? 'Manage' : 'Enable',
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        _build2FaActionControls(security, compact: true),
                       ],
+                    ),
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: _build2FaActionControls(security, compact: true),
                     ),
                   ] else ...[
                     Row(
@@ -1737,40 +1718,6 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: _show2FaWizard,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: MacOsTheme.brandBlue,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 8,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.shield_rounded,
-                                size: 14,
-                                color: Colors.white,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                security.is2FAEnabled ? 'Manage' : 'Enable',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                         _build2FaActionControls(security, compact: false),
                       ],
                     ),
