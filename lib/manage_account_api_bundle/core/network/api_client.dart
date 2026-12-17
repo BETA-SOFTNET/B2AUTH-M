@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'api_exception.dart';
 import 'token_service.dart';
@@ -25,6 +25,18 @@ class ApiClient {
   }
 
   static const Duration _timeout = Duration(seconds: 15);
+
+  @visibleForTesting
+  static http.Client Function()? debugClientFactory;
+
+  static Future<T> _withClient<T>(Future<T> Function(http.Client client) fn) async {
+    final client = debugClientFactory != null ? debugClientFactory!() : http.Client();
+    try {
+      return await fn(client);
+    } finally {
+      client.close();
+    }
+  }
 
   // ── Low-level helpers ───────────────────────────────────────────────────
 
@@ -77,16 +89,18 @@ class ApiClient {
     final refresh = await TokenService.getRefreshToken();
     if (refresh == null || refresh.isEmpty) return false;
     try {
-      final r = await http
-          .post(
-            Uri.parse('$_base/api/auth/refresh'),
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-            },
-            body: json.encode({'refreshToken': refresh}),
-          )
-          .timeout(_timeout);
+      final r = await _withClient(
+        (client) => client
+            .post(
+              Uri.parse('$_base/api/auth/refresh'),
+              headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+              },
+              body: json.encode({'refreshToken': refresh}),
+            )
+            .timeout(_timeout),
+      );
       if (r.statusCode == 200) {
         final body = _parseBody(r);
         final data = body['data'] as Map<String, dynamic>? ?? body;
@@ -131,7 +145,9 @@ class ApiClient {
 
     http.Response r;
     try {
-      r = await http.get(uri, headers: headers).timeout(_timeout);
+      r = await _withClient(
+        (client) => client.get(uri, headers: headers).timeout(_timeout),
+      );
       print(
         '[API RESPONSE] GET $uri | Status: ${r.statusCode} | Body: ${r.body.length > 300 ? "${r.body.substring(0, 300)}..." : r.body}',
       );
@@ -152,7 +168,9 @@ class ApiClient {
       if (refreshed) {
         final retryHeaders = await _headers(auth: auth, accountEmail: accountEmail);
         try {
-          r = await http.get(uri, headers: retryHeaders).timeout(_timeout);
+          r = await _withClient(
+            (client) => client.get(uri, headers: retryHeaders).timeout(_timeout),
+          );
           print(
             '[API RESPONSE RETRY] GET $uri | Status: ${r.statusCode} | Body: ${r.body.length > 300 ? "${r.body.substring(0, 300)}..." : r.body}',
           );
@@ -194,9 +212,11 @@ class ApiClient {
 
     http.Response r;
     try {
-      r = await http
-          .post(uri, headers: headers, body: json.encode(body ?? {}))
-          .timeout(_timeout);
+      r = await _withClient(
+        (client) => client
+            .post(uri, headers: headers, body: json.encode(body ?? {}))
+            .timeout(_timeout),
+      );
       print(
         '[API RESPONSE] POST $uri | Status: ${r.statusCode} | Body: ${r.body.length > 300 ? "${r.body.substring(0, 300)}..." : r.body}',
       );
@@ -217,9 +237,11 @@ class ApiClient {
       if (refreshed) {
         final retryHeaders = await _headers(auth: auth, accountEmail: accountEmail);
         try {
-          r = await http
-              .post(uri, headers: retryHeaders, body: json.encode(body ?? {}))
-              .timeout(_timeout);
+          r = await _withClient(
+            (client) => client
+                .post(uri, headers: retryHeaders, body: json.encode(body ?? {}))
+                .timeout(_timeout),
+          );
           print(
             '[API RESPONSE RETRY] POST $uri | Status: ${r.statusCode} | Body: ${r.body.length > 300 ? "${r.body.substring(0, 300)}..." : r.body}',
           );
@@ -260,9 +282,11 @@ class ApiClient {
 
     http.Response r;
     try {
-      r = await http
-          .put(uri, headers: headers, body: json.encode(body ?? {}))
-          .timeout(_timeout);
+      r = await _withClient(
+        (client) => client
+            .put(uri, headers: headers, body: json.encode(body ?? {}))
+            .timeout(_timeout),
+      );
       print(
         '[API RESPONSE] PUT $uri | Status: ${r.statusCode} | Body: ${r.body.length > 300 ? "${r.body.substring(0, 300)}..." : r.body}',
       );
@@ -282,9 +306,11 @@ class ApiClient {
       final refreshed = await _tryRefresh();
       if (refreshed) {
         final retryHeaders = await _headers(auth: auth, accountEmail: accountEmail);
-        r = await http
-            .put(uri, headers: retryHeaders, body: json.encode(body ?? {}))
-            .timeout(_timeout);
+        r = await _withClient(
+          (client) => client
+              .put(uri, headers: retryHeaders, body: json.encode(body ?? {}))
+              .timeout(_timeout),
+        );
         print(
           '[API RESPONSE RETRY] PUT $uri | Status: ${r.statusCode} | Body: ${r.body.length > 300 ? "${r.body.substring(0, 300)}..." : r.body}',
         );
@@ -313,9 +339,11 @@ class ApiClient {
 
     http.Response r;
     try {
-      r = await http
-          .patch(uri, headers: headers, body: json.encode(body ?? {}))
-          .timeout(_timeout);
+      r = await _withClient(
+        (client) => client
+            .patch(uri, headers: headers, body: json.encode(body ?? {}))
+            .timeout(_timeout),
+      );
       print(
         '[API RESPONSE] PATCH $uri | Status: ${r.statusCode} | Body: ${r.body.length > 300 ? "${r.body.substring(0, 300)}..." : r.body}',
       );
@@ -335,9 +363,11 @@ class ApiClient {
       final refreshed = await _tryRefresh();
       if (refreshed) {
         final retryHeaders = await _headers(auth: auth, accountEmail: accountEmail);
-        r = await http
-            .patch(uri, headers: retryHeaders, body: json.encode(body ?? {}))
-            .timeout(_timeout);
+        r = await _withClient(
+          (client) => client
+              .patch(uri, headers: retryHeaders, body: json.encode(body ?? {}))
+              .timeout(_timeout),
+        );
         print(
           '[API RESPONSE RETRY] PATCH $uri | Status: ${r.statusCode} | Body: ${r.body.length > 300 ? "${r.body.substring(0, 300)}..." : r.body}',
         );
@@ -366,7 +396,9 @@ class ApiClient {
 
     http.Response r;
     try {
-      r = await http.delete(uri, headers: headers).timeout(_timeout);
+      r = await _withClient(
+        (client) => client.delete(uri, headers: headers).timeout(_timeout),
+      );
       print(
         '[API RESPONSE] DELETE $uri | Status: ${r.statusCode} | Body: ${r.body.length > 300 ? "${r.body.substring(0, 300)}..." : r.body}',
       );
@@ -386,7 +418,9 @@ class ApiClient {
       final refreshed = await _tryRefresh();
       if (refreshed) {
         final retryHeaders = await _headers(auth: auth, accountEmail: accountEmail);
-        r = await http.delete(uri, headers: retryHeaders).timeout(_timeout);
+        r = await _withClient(
+          (client) => client.delete(uri, headers: retryHeaders).timeout(_timeout),
+        );
         print(
           '[API RESPONSE RETRY] DELETE $uri | Status: ${r.statusCode} | Body: ${r.body.length > 300 ? "${r.body.substring(0, 300)}..." : r.body}',
         );

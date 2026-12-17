@@ -21,8 +21,15 @@ class AuthRepository {
       auth: false,
     );
     final data = res['data'] as Map<String, dynamic>? ?? res;
-    final accessToken = data['accessToken']?.toString() ?? '';
-    final refreshToken = data['refreshToken']?.toString() ?? '';
+    final accessToken = (data['accessToken'] ??
+            data['token'] ??
+            data['jwt'] ??
+            data['access_token'])
+        ?.toString() ??
+        '';
+    final refreshToken = (data['refreshToken'] ?? data['refresh_token'])
+        ?.toString() ??
+        '';
 
     if (accessToken.isEmpty) {
       throw const ApiException(statusCode: 401, message: 'Invalid credentials');
@@ -34,7 +41,13 @@ class AuthRepository {
     );
 
     // Build a minimal user model from login response
-    final userJson = data['user'] as Map<String, dynamic>? ?? {};
+    final userJson = data['user'] is Map
+        ? Map<String, dynamic>.from(data['user'] as Map)
+        : (data.containsKey('email') ||
+                data.containsKey('accountType') ||
+                data.containsKey('firstName'))
+            ? Map<String, dynamic>.from(data)
+            : <String, dynamic>{};
     final user = userJson.isNotEmpty
         ? UserModel.fromJson(userJson)
         : UserModel(name: email.split('@').first, email: email);
@@ -336,6 +349,39 @@ class AuthRepository {
     return [];
   }
 
+  // ── Mobile Availability & Business Verification ──────────────────────────
+
+  static Future<Map<String, dynamic>> checkMobileAvailability(String mobile) async {
+    try {
+      final res = await ApiClient.get(
+        '/api/auth/mobile-availability',
+        queryParams: {'mobile': mobile},
+        auth: true,
+      );
+      return Map<String, dynamic>.from(res);
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  static Future<Map<String, dynamic>> verifyBusiness({
+    required String type,
+    required String pan,
+    String? gstin,
+  }) async {
+    final body = <String, dynamic>{
+      'type': type,
+      'pan': pan,
+      if (gstin != null && gstin.isNotEmpty) 'gstin': gstin,
+    };
+    final res = await ApiClient.post(
+      '/api/auth/verify-business',
+      body: body,
+      auth: false,
+    );
+    return Map<String, dynamic>.from(res);
+  }
+
   // ── Business Verification ─────────────────────────────────────────────────
 
   static Future<List<String>> fetchGstins(String pan) async {
@@ -352,5 +398,121 @@ class AuthRepository {
       }
     } catch (_) {}
     return [];
+  }
+
+  // ── Forgot / Reset Password ───────────────────────────────────────────────
+
+  /// Retrieves available recovery methods (masked email and/or phone) for [identifier].
+  static Future<ForgotPasswordOptions> getForgotPasswordOptions(
+    String identifier,
+  ) async {
+    final res = await ApiClient.get(
+      '/api/auth/forgot-password/options',
+      queryParams: {'identifier': identifier},
+      auth: false,
+    );
+    final data = res['data'] as Map<String, dynamic>? ?? res;
+    return ForgotPasswordOptions.fromJson(data);
+  }
+
+  /// Sends a password reset OTP via [method] ('email' or 'phone').
+  static Future<void> sendForgotPasswordOtp({
+    required String identifier,
+    required String method,
+  }) async {
+    await ApiClient.post(
+      '/api/auth/forgot-password/send-otp',
+      body: {'identifier': identifier, 'method': method},
+      auth: false,
+    );
+  }
+
+  /// Verifies the password reset OTP and returns a reset token if provided.
+  static Future<String?> verifyForgotPasswordOtp({
+    required String identifier,
+    required String otp,
+  }) async {
+    final res = await ApiClient.post(
+      '/api/auth/forgot-password/verify-otp',
+      body: {'identifier': identifier, 'otp': otp},
+      auth: false,
+    );
+    final data = res['data'] as Map<String, dynamic>? ?? res;
+    final token =
+        data['token']?.toString() ??
+        data['resetToken']?.toString() ??
+        data['tempToken']?.toString();
+    return (token != null && token.isNotEmpty) ? token : null;
+  }
+
+  /// Completes password reset using the verified [token] and/or [otp].
+  static Future<void> resetPassword({
+    required String identifier,
+    required String newPassword,
+    String? token,
+    String? otp,
+  }) async {
+    final body = <String, dynamic>{
+      'identifier': identifier,
+      'newPassword': newPassword,
+    };
+    if (token != null && token.isNotEmpty) {
+      body['token'] = token;
+    }
+    if (otp != null && otp.isNotEmpty) {
+      body['otp'] = otp;
+    }
+    await ApiClient.post(
+      '/api/auth/reset-password',
+      body: body,
+      auth: false,
+    );
+  }
+}
+
+class ForgotPasswordOptions {
+  final String? maskedEmail;
+  final String? maskedPhone;
+
+  const ForgotPasswordOptions({
+    this.maskedEmail,
+    this.maskedPhone,
+  });
+
+  bool get hasEmail => maskedEmail != null && maskedEmail!.isNotEmpty;
+  bool get hasPhone => maskedPhone != null && maskedPhone!.isNotEmpty;
+
+  factory ForgotPasswordOptions.fromJson(Map<String, dynamic> json) {
+    String? email =
+        json['maskedEmail']?.toString() ?? json['email']?.toString();
+    String? phone =
+        json['maskedPhone']?.toString() ??
+        json['phone']?.toString() ??
+        json['phoneNumber']?.toString();
+
+    final methods = json['methods'];
+    if (methods is List) {
+      for (final m in methods) {
+        if (m is Map) {
+          final type = m['type']?.toString().toLowerCase() ??
+              m['method']?.toString().toLowerCase();
+          final value =
+              m['value']?.toString() ??
+              m['masked']?.toString() ??
+              m['label']?.toString();
+          if (type == 'email' && (email == null || email.isEmpty)) {
+            email = value;
+          } else if ((type == 'phone' || type == 'sms' || type == 'mobile') &&
+              (phone == null || phone.isEmpty)) {
+            phone = value;
+          }
+        }
+      }
+    }
+
+    return ForgotPasswordOptions(
+      maskedEmail: email?.trim(),
+      maskedPhone: phone?.trim(),
+    );
   }
 }

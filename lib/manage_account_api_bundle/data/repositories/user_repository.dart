@@ -777,6 +777,201 @@ class UserRepository {
     }
   }
 
+  /// POST /api/verification/initiate/{emailId} returning full response map (redirectUrl / referenceId)
+  static Future<Map<String, dynamic>?> initiateEmailVerificationDetails(
+    dynamic emailId, {
+    String? email,
+  }) async {
+    try {
+      final res = await ApiClient.post(
+        '/api/verification/initiate/$emailId',
+        accountEmail: email,
+      );
+      return Map<String, dynamic>.from(res);
+    } catch (e) {
+      print('[EMAIL VERIFICATION INITIATE ERROR] $e');
+      return null;
+    }
+  }
+
+  /// GET /api/verification/status/{referenceId}
+  static Future<Map<String, dynamic>?> checkVerificationStatus(
+    String referenceId,
+  ) async {
+    try {
+      final res = await ApiClient.get(
+        '/api/verification/status/$referenceId',
+        auth: false,
+      );
+      return Map<String, dynamic>.from(res);
+    } catch (e) {
+      print('[VERIFICATION STATUS ERROR] $e');
+      return null;
+    }
+  }
+
+  /// POST /api/verification/verify-pan/{emailId}
+  static Future<Map<String, dynamic>> verifyPanAndPromotePrimary({
+    required dynamic emailId,
+    required String pan,
+    required String name,
+    String? gstin,
+    String? email,
+  }) async {
+    final body = <String, dynamic>{
+      'pan': pan.trim().toUpperCase(),
+      'name': name.trim(),
+      if (gstin != null && gstin.trim().isNotEmpty)
+        'gstin': gstin.trim().toUpperCase(),
+    };
+    final res = await ApiClient.post(
+      '/api/verification/verify-pan/$emailId',
+      body: body,
+      accountEmail: email,
+    );
+    return Map<String, dynamic>.from(res);
+  }
+
+  /// POST /api/verification/verify-gst/{emailId}
+  static Future<Map<String, dynamic>> verifyGstAndPromotePrimary({
+    required dynamic emailId,
+    required String gstin,
+    String? email,
+  }) async {
+    final res = await ApiClient.post(
+      '/api/verification/verify-gst/$emailId',
+      body: {'gstin': gstin.trim().toUpperCase()},
+      accountEmail: email,
+    );
+    return Map<String, dynamic>.from(res);
+  }
+
+  /// `GET /api/verification/fetch-gstins?pan=<PAN>`
+  static Future<List<String>> fetchAuthenticatedGstins(
+    String pan, {
+    String? email,
+  }) async {
+    try {
+      final res = await ApiClient.get(
+        '/api/verification/fetch-gstins',
+        queryParams: {'pan': pan.trim().toUpperCase()},
+        accountEmail: email,
+      );
+      final data = res['data'];
+      if (data is List) return data.map((e) => e.toString()).toList();
+      if (data is Map && data['gstins'] is List) {
+        return (data['gstins'] as List).map((e) => e.toString()).toList();
+      }
+    } catch (e) {
+      print('[VERIFICATION FETCH GSTINS ERROR] $e');
+    }
+    return [];
+  }
+
+  /// POST /api/business/domain/init
+  static Future<Map<String, dynamic>> initBusinessDomain(
+    dynamic organizationId, {
+    String? email,
+  }) async {
+    final res = await ApiClient.post(
+      '/api/business/domain/init',
+      body: {'organizationId': organizationId},
+      accountEmail: email,
+    );
+    return Map<String, dynamic>.from(res);
+  }
+
+  /// POST /api/business/domain/verify
+  static Future<Map<String, dynamic>> verifyBusinessDomain(
+    dynamic organizationId, {
+    String? email,
+  }) async {
+    final res = await ApiClient.post(
+      '/api/business/domain/verify',
+      body: {'organizationId': organizationId},
+      accountEmail: email,
+    );
+    return Map<String, dynamic>.from(res);
+  }
+
+  /// POST /api/business/invite-member
+  static Future<Map<String, dynamic>> inviteBusinessMember({
+    required String emailName,
+    required String firstName,
+    required String lastName,
+    String role = 'ROLE_USER',
+    String? email,
+  }) async {
+    final res = await ApiClient.post(
+      '/api/business/invite-member',
+      body: {
+        'emailName': emailName.trim(),
+        'firstName': firstName.trim(),
+        'lastName': lastName.trim(),
+        'role': role,
+      },
+      accountEmail: email,
+    );
+    return Map<String, dynamic>.from(res);
+  }
+
+  /// POST /api/business/accept-invite
+  static Future<Map<String, dynamic>> acceptBusinessInvite({
+    required String inviteToken,
+    required String username,
+    required String password,
+    String? email,
+  }) async {
+    final res = await ApiClient.post(
+      '/api/business/accept-invite',
+      body: {
+        'inviteToken': inviteToken.trim(),
+        'username': username.trim(),
+        'password': password,
+      },
+      accountEmail: email,
+    );
+    return Map<String, dynamic>.from(res);
+  }
+
+  /// POST /api/business/onboard
+  static Future<Map<String, dynamic>> onboardBusinessProfile({
+    required String businessType,
+    required String industry,
+    required String companySize,
+    String? businessWebsite,
+    String? businessAddress,
+    String? timeZone,
+    String? language,
+    String? profilePhoto,
+    String? companyLogo,
+    bool acceptTerms = true,
+    String? email,
+  }) async {
+    final body = <String, dynamic>{
+      'businessType': businessType,
+      'industry': industry,
+      'companySize': companySize,
+      if (businessWebsite != null && businessWebsite.isNotEmpty)
+        'businessWebsite': businessWebsite,
+      if (businessAddress != null && businessAddress.isNotEmpty)
+        'businessAddress': businessAddress,
+      if (timeZone != null && timeZone.isNotEmpty) 'timeZone': timeZone,
+      if (language != null && language.isNotEmpty) 'language': language,
+      if (profilePhoto != null && profilePhoto.isNotEmpty)
+        'profilePhoto': profilePhoto,
+      if (companyLogo != null && companyLogo.isNotEmpty)
+        'companyLogo': companyLogo,
+      'acceptTerms': acceptTerms,
+    };
+    final res = await ApiClient.post(
+      '/api/business/onboard',
+      body: body,
+      accountEmail: email,
+    );
+    return Map<String, dynamic>.from(res);
+  }
+
   /// 5.4 Create Sub-ID Account (POST /api/subid/create)
   static Future<Map<String, dynamic>?> createSubId({
     required String prefix,

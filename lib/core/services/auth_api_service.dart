@@ -236,7 +236,71 @@ class AuthApiService {
 
   /// Fetch available username suggestions.
   /// Endpoint: GET https://api.bnxmail.com/api/auth/username-suggestions
-  Future<ApiResponse> fetchUsernameSuggestions() async {
-    return await ApiClient.get(ApiConstants.usernameSuggestions);
+  Future<ApiResponse> fetchUsernameSuggestions({
+    String? firstName,
+    String? lastName,
+    String? dob,
+  }) async {
+    final params = <String, String>{};
+    if (firstName != null && firstName.isNotEmpty) params['firstName'] = firstName;
+    if (lastName != null && lastName.isNotEmpty) params['lastName'] = lastName;
+    if (dob != null && dob.isNotEmpty) params['dob'] = dob;
+    final uri = Uri.parse(ApiConstants.usernameSuggestions).replace(
+      queryParameters: params.isEmpty ? null : params,
+    );
+    return await ApiClient.get(uri.toString());
+  }
+
+  /// Send mobile OTP for registration verification.
+  /// Endpoint: POST https://api.bnxmail.com/api/auth/send-mobile-otp
+  Future<ApiResponse> sendMobileOtp(String mobile) async {
+    return await ApiClient.post(
+      ApiConstants.sendMobileOtp,
+      body: {'mobile': mobile},
+    );
+  }
+
+  /// Verify mobile OTP during registration.
+  /// Endpoint: POST https://api.bnxmail.com/api/auth/verify-mobile-otp
+  Future<ApiResponse> verifyMobileOtp(String mobile, String otp) async {
+    return await ApiClient.post(
+      ApiConstants.verifyMobileOtp,
+      body: {'mobile': mobile, 'otp': otp},
+    );
+  }
+
+  /// Check mobile number availability.
+  /// Endpoint: GET https://api.bnxmail.com/api/auth/mobile-availability?mobile=...
+  Future<ApiResponse> checkMobileAvailability({
+    required String accessToken,
+    required String mobile,
+  }) async {
+    final url =
+        '${ApiConstants.mobileAvailability}?mobile=${Uri.encodeComponent(mobile)}';
+    return await ApiClient.get(url, token: accessToken);
+  }
+
+  /// Fetch GSTINs registered to a PAN.
+  /// Endpoint: GET https://api.bnxmail.com/api/auth/fetch-gstins?pan=...
+  Future<ApiResponse> fetchGstins(String pan) async {
+    final url = '${ApiConstants.fetchGstins}?pan=${Uri.encodeComponent(pan)}';
+    return await ApiClient.get(url);
+  }
+
+  /// Verify business via PAN / GSTIN.
+  /// Endpoint: POST https://api.bnxmail.com/api/auth/verify-business
+  Future<ApiResponse> verifyBusiness({
+    required String type,
+    required String pan,
+    String? gstin,
+  }) async {
+    return await ApiClient.post(
+      ApiConstants.verifyBusiness,
+      body: {
+        'type': type,
+        'pan': pan,
+        if (gstin != null && gstin.isNotEmpty) 'gstin': gstin,
+      },
+    );
   }
 }

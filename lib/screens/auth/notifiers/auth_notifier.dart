@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/services/local_storage_service.dart';
+import '../../../manage_account_api_bundle/core/network/token_service.dart';
 
 class AuthState {
   final bool isLoggedIn;
@@ -55,6 +57,11 @@ class AuthNotifier with ChangeNotifier {
     }
   }
 
+  void login() {
+    _state = _state.copyWith(isLoggedIn: true);
+    notifyListeners();
+  }
+
   void setTempToken(String tempToken, String email) {
     _state = _state.copyWith(tempToken: tempToken, activeEmail: email);
     LocalStorageService.setString('temp_token', tempToken);
@@ -73,11 +80,35 @@ class AuthNotifier with ChangeNotifier {
     notifyListeners();
   }
 
-  void logout() {
+  Future<void> logout() async {
     _state = AuthState(isLoggedIn: false);
     LocalStorageService.remove('access_token');
     LocalStorageService.remove('temp_token');
     LocalStorageService.remove('active_email');
+    await TokenService.clearAll();
     notifyListeners();
   }
 }
+
+class RiverpodAuthNotifier extends StateNotifier<AuthState> {
+  RiverpodAuthNotifier() : super(AuthState());
+
+  void login({String? accessToken, String? email}) {
+    state = state.copyWith(
+      isLoggedIn: true,
+      accessToken: accessToken ?? state.accessToken,
+      activeEmail: email ?? state.activeEmail,
+    );
+  }
+
+  Future<void> logout() async {
+    await TokenService.clearAll();
+    state = state.copyWith(isLoggedIn: false);
+  }
+}
+
+final authProvider = StateNotifierProvider<RiverpodAuthNotifier, AuthState>((
+  ref,
+) {
+  return RiverpodAuthNotifier();
+});

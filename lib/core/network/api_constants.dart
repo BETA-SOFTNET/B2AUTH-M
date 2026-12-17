@@ -6,11 +6,18 @@ class ApiConstants {
   static const String login2fa = '$baseUrl/auth/login/2fa';
   static const String send2faOtp = '$baseUrl/auth/login/2fa/send-otp';
   static const String verify2faOtp = '$baseUrl/auth/login/2fa/verify-otp';
+  static const String refresh = '$baseUrl/auth/refresh';
+  static const String logout = '$baseUrl/auth/logout';
 
   // 2. Registration & Onboarding
   static const String register = '$baseUrl/auth/register';
   static const String createEmail = '$baseUrl/emails/create';
   static const String onboardBusiness = '$baseUrl/business/onboard';
+  static const String mobileAvailability = '$baseUrl/auth/mobile-availability';
+  static const String sendMobileOtp = '$baseUrl/auth/send-mobile-otp';
+  static const String verifyMobileOtp = '$baseUrl/auth/verify-mobile-otp';
+  static const String fetchGstins = '$baseUrl/auth/fetch-gstins';
+  static const String verifyBusiness = '$baseUrl/auth/verify-business';
 
   // 3. Child Account Approvals
   static const String sendParentOtp = '$baseUrl/auth/child/send-parent-otp';
