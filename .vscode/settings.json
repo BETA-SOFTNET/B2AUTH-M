@@ -1,4 +1,5 @@
 {
   "java.import.gradle.enabled": false,
-  "java.autobuild.enabled": false
+  "java.autobuild.enabled": false,
+  "cmake.sourceDirectory": "/Users/btrldev004/Desktop/B2AUTH-M/linux"
 }
