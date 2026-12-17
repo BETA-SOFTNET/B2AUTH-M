@@ -68,6 +68,12 @@ class SecurityProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  /// Synchronizes local 2FA status with authoritative backend profile state.
+  void sync2FAStatus(bool enabled) {
+    if (_authenticatorEnabled == enabled && _twoStepEnabled == enabled) return;
+    toggle2FA(enabled);
+  }
+
   void enableSMS() {
     _smsEnabled = true;
     LocalStorageService.setString('security_sms_enabled', 'true');

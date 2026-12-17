@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/models/user_account.dart';
 import '../../core/providers/account_provider.dart';
 import '../../screens/auth/notifiers/auth_notifier.dart';
+import '../../widgets/b2auth_logo.dart';
 import '../../widgets/profile_avatar.dart';
 import '../theme/macos_theme.dart';
 import '../../manage_account_api_bundle/screens/manage_account_screen.dart';
@@ -429,17 +430,10 @@ class MacOsToolbar extends StatelessWidget {
                     height: 38,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: Transform.scale(
-                        scale: 1.72,
-                        child: Image.asset(
-                          'assets/Auth_img.png',
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, _, _) => const Icon(
-                            Icons.shield_outlined,
-                            color: MacOsTheme.textPrimary,
-                            size: 28,
-                          ),
-                        ),
+                      child: const B2AuthLogoImage(
+                        padding: EdgeInsets.all(3),
+                        fallbackColor: MacOsTheme.textPrimary,
+                        fallbackIconSize: 28,
                       ),
                     ),
                   ),

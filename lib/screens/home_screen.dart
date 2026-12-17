@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../widgets/b2auth_logo.dart';
 import '../widgets/profile_avatar.dart';
 import '../widgets/profile_overlay.dart';
 import '../core/theme/app_colors.dart';
@@ -158,17 +159,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(9),
-                  child: Transform.scale(
-                    scale: 1.72,
-                    child: Image.asset(
-                      'assets/Auth_img.png',
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) => Icon(
-                        Icons.shield_outlined,
-                        color: accentColor,
-                        size: 24,
-                      ),
-                    ),
+                  child: B2AuthLogoImage(
+                    padding: const EdgeInsets.all(3),
+                    fallbackColor: accentColor,
+                    fallbackIconSize: 24,
                   ),
                 ),
               ),

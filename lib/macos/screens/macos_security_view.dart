@@ -7,9 +7,11 @@ import '../../core/providers/account_provider.dart';
 import '../../core/providers/security_provider.dart';
 import '../../core/services/auth_api_service.dart';
 import '../../core/services/security_api_service.dart';
+import '../../core/services/user_profile_api_service.dart';
 import '../../core/services/local_storage_service.dart';
 import '../../screens/auth/notifiers/auth_notifier.dart';
 import '../../widgets/app_logo_badge.dart';
+import '../../widgets/disable_2fa_dialog.dart';
 import '../../widgets/enable_2fa_dialog.dart';
 import '../../widgets/scanning_laser_viewfinder.dart';
 import '../theme/macos_theme.dart';
@@ -34,6 +36,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
   bool _isLoadingApps = false;
   bool _showAllSessions = false;
   bool _showAllExternalApps = false;
+  String? _twoFaStatusBanner;
 
   @override
   void initState() {
@@ -65,6 +68,21 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
     });
 
     try {
+      // 0. Sync 2-Step Verification state from GET /users/me
+      try {
+        final meRes = await UserProfileApiService().fetchCurrentUser(
+          accessToken: token,
+        );
+        if (mounted && meRes.success) {
+          final is2faEnabled = SecurityApiService.parseTwoFactorEnabled(
+            meRes.data,
+          );
+          if (is2faEnabled != null) {
+            context.read<SecurityProvider>().sync2FAStatus(is2faEnabled);
+          }
+        }
+      } catch (_) {}
+
       // 1. Fetch active user sessions: GET /auth/sessions
       final response = await _securityApiService.fetchActiveSessions(token);
       if (response.success && response.data is List) {
@@ -246,9 +264,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
 
   /// Opens the 2-Step Verification modal fetching real setup details from API POST /users/2fa/setup
   void _show2FaWizard() {
-    final token = context.read<AuthNotifier>().accessToken ??
-        LocalStorageService.getString('access_token') ??
-        '';
+    final token = _resolveAccessToken();
     final email = context.read<AccountProvider>().selectedAccount?.email ?? 'user@bnxmail.com';
     final securityProvider = context.read<SecurityProvider>();
 
@@ -258,8 +274,158 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
       accessToken: token,
       accountEmail: email,
       requireApiSuccess: true,
-      onEnabled: () => securityProvider.enable2FA(),
+      onEnabled: () {
+        securityProvider.enable2FA();
+        if (mounted) {
+          setState(() {
+            _twoFaStatusBanner = null;
+          });
+          _fetchSecurityDataFromApi();
+        }
+      },
       onFeedback: _showFeedback,
+    );
+  }
+
+  /// Opens the "Disable 2-Step Verification" modal connected to POST /users/2fa/disable
+  void _showDisable2FaDialog() {
+    final token = _resolveAccessToken();
+    final securityProvider = context.read<SecurityProvider>();
+
+    Disable2FaDialog.show(
+      context,
+      securityApiService: _securityApiService,
+      accessToken: token,
+      onDisabled: (message) {
+        securityProvider.toggle2FA(false);
+        if (mounted) {
+          setState(() {
+            _twoFaStatusBanner = message;
+          });
+          _showFeedback(message);
+          _fetchSecurityDataFromApi();
+        }
+      },
+    );
+  }
+
+  Widget _build2FaActionControls(
+    SecurityProvider security, {
+    required bool compact,
+  }) {
+    if (security.is2FAEnabled) {
+      return Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 10 : 12,
+              vertical: compact ? 5 : 6,
+            ),
+            decoration: BoxDecoration(
+              color: const Color(0xFFECFDF5),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFFA7F3D0)),
+            ),
+            child: Text(
+              'Enabled',
+              style: TextStyle(
+                fontSize: compact ? 11.5 : 12,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF059669),
+              ),
+            ),
+          ),
+          OutlinedButton(
+            onPressed: _showDisable2FaDialog,
+            style: OutlinedButton.styleFrom(
+              backgroundColor: const Color(0xFFFEF2F2),
+              foregroundColor: const Color(0xFFDC2626),
+              side: const BorderSide(color: Color(0xFFFECACA)),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 12 : 14,
+                vertical: compact ? 6 : 8,
+              ),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              'Disable',
+              style: TextStyle(
+                fontSize: compact ? 11.5 : 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 10 : 12,
+            vertical: compact ? 5 : 6,
+          ),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Text(
+            'Disabled',
+            style: TextStyle(
+              fontSize: compact ? 11.5 : 12,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF64748B),
+            ),
+          ),
+        ),
+        ElevatedButton(
+          onPressed: _show2FaWizard,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: MacOsTheme.brandBlue,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 14 : 18,
+              vertical: compact ? 6 : 8,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.shield_rounded,
+                size: compact ? 13 : 14,
+                color: Colors.white,
+              ),
+              SizedBox(width: compact ? 4 : 6),
+              Text(
+                'Enable',
+                style: TextStyle(
+                  fontSize: compact ? 11.5 : 12,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -892,7 +1058,48 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                   color: MacOsTheme.textTertiary,
                 ),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 16),
+              if (_twoFaStatusBanner != null) ...[
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFA7F3D0)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.check_circle_outline_rounded,
+                        size: 16,
+                        color: Color(0xFF059669),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _twoFaStatusBanner!,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF065F46),
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => setState(() => _twoFaStatusBanner = null),
+                        child: const Icon(
+                          Icons.close_rounded,
+                          size: 16,
+                          color: Color(0xFF059669),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
 
               if (isMultiColumn)
                 // Two Column Grid (Wide screen)
@@ -1090,27 +1297,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                             ],
                           ),
                         ),
-                        ElevatedButton(
-                          onPressed: _show2FaWizard,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: MacOsTheme.brandBlue,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.shield_rounded, size: 13, color: Colors.white),
-                              const SizedBox(width: 4),
-                              Text(
-                                security.is2FAEnabled ? 'Manage' : 'Enable',
-                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white),
-                              ),
-                            ],
-                          ),
-                        ),
+                        _build2FaActionControls(security, compact: true),
                       ],
                     ),
                   ] else ...[
@@ -1144,27 +1331,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: _show2FaWizard,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: MacOsTheme.brandBlue,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.shield_rounded, size: 14, color: Colors.white),
-                              const SizedBox(width: 6),
-                              Text(
-                                security.is2FAEnabled ? 'Manage' : 'Enable',
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
-                              ),
-                            ],
-                          ),
-                        ),
+                        _build2FaActionControls(security, compact: false),
                       ],
                     ),
                   ],

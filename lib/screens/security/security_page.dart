@@ -14,7 +14,9 @@ import '../../core/providers/security_provider.dart';
 import '../../core/providers/account_provider.dart';
 import '../../core/services/auth_api_service.dart';
 import '../../core/services/security_api_service.dart';
+import '../../core/services/user_profile_api_service.dart';
 import '../../core/services/local_storage_service.dart';
+import '../../widgets/disable_2fa_dialog.dart';
 import '../auth/notifiers/auth_notifier.dart';
 import '../dashboard/mfa_page.dart';
 import '../../widgets/add_authenticator_modal.dart';
@@ -164,6 +166,21 @@ class _SecurityPageState extends State<SecurityPage> {
     if (mounted) setState(() => _isLoadingSessions = true);
 
     try {
+      // 0. Sync 2-Step Verification state from GET /users/me
+      try {
+        final meRes = await UserProfileApiService().fetchCurrentUser(
+          accessToken: token,
+        );
+        if (mounted && meRes.success) {
+          final is2faEnabled = SecurityApiService.parseTwoFactorEnabled(
+            meRes.data,
+          );
+          if (is2faEnabled != null) {
+            context.read<SecurityProvider>().sync2FAStatus(is2faEnabled);
+          }
+        }
+      } catch (_) {}
+
       // 1. Fetch user active sessions GET /auth/sessions
       final response = await _securityApiService.fetchActiveSessions(token);
       if (response.success && response.data is List) {
@@ -611,10 +628,7 @@ class _SecurityPageState extends State<SecurityPage> {
   }
 
   void _showAuthenticatorWizard() {
-    final token =
-        context.read<AuthNotifier>().accessToken ??
-        LocalStorageService.getString('access_token') ??
-        '';
+    final token = _resolveAccessToken();
     final email =
         context.read<AccountProvider>().selectedAccount?.email ??
         'user@bnxmail.com';
@@ -625,9 +639,28 @@ class _SecurityPageState extends State<SecurityPage> {
       securityApiService: _securityApiService,
       accessToken: token,
       accountEmail: email,
-      requireApiSuccess: false,
-      onEnabled: () => securityProvider.enable2FA(),
+      requireApiSuccess: true,
+      onEnabled: () {
+        securityProvider.enable2FA();
+        _fetchActiveSessionsFromApi();
+      },
       onFeedback: _showFeedback,
+    );
+  }
+
+  void _showDisable2FaDialog() {
+    final token = _resolveAccessToken();
+    final securityProvider = context.read<SecurityProvider>();
+
+    Disable2FaDialog.show(
+      context,
+      securityApiService: _securityApiService,
+      accessToken: token,
+      onDisabled: (message) {
+        securityProvider.toggle2FA(false);
+        _showFeedback(message);
+        _fetchActiveSessionsFromApi();
+      },
     );
   }
 
@@ -929,19 +962,11 @@ class _SecurityPageState extends State<SecurityPage> {
                         child: Switch.adaptive(
                           value: security.is2FAEnabled,
                           activeTrackColor: AppColors.primary,
-                          onChanged: (val) async {
+                          onChanged: (val) {
                             if (val) {
                               _showAuthenticatorWizard();
                             } else {
-                              final token =
-                                  context.read<AuthNotifier>().accessToken ??
-                                  LocalStorageService.getString(
-                                    'access_token',
-                                  ) ??
-                                  '';
-                              await _securityApiService.disable2Fa(token);
-                              security.toggle2FA(false);
-                              _showFeedback('2FA authentication disabled');
+                              _showDisable2FaDialog();
                             }
                           },
                         ),

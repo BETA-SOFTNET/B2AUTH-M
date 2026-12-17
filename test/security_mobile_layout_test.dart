@@ -363,4 +363,263 @@ void main() {
       expect(find.text('AWS Console'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'MacOsSecurityView renders Enabled/Disable when twoFactorEnabled is true and disables 2FA end-to-end via password or code',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      SharedPreferences.setMockInitialValues({});
+      await LocalStorageService.init();
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        ApiClient.debugClientFactory = null;
+      });
+
+      bool twoFactorEnabledOnServer = true;
+      final List<Map<String, dynamic>> disableRequests = [];
+      int disableAttempts = 0;
+
+      ApiClient.debugClientFactory = () => MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/users/me') && request.method == 'GET') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'user': {
+                  'id': 'u_1',
+                  'email': 'ravinew2004@bnxmail.com',
+                  'twoFactorEnabled': twoFactorEnabledOnServer,
+                },
+              },
+            }),
+            200,
+          );
+        }
+        if (path.endsWith('/users/2fa/disable') && request.method == 'POST') {
+          disableAttempts++;
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          disableRequests.add(body);
+          if (disableAttempts == 1) {
+            return http.Response(
+              jsonEncode({'success': false, 'message': 'Incorrect password'}),
+              400,
+            );
+          }
+          twoFactorEnabledOnServer = false;
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'message': '2FA disabled successfully',
+            }),
+            200,
+          );
+        }
+        if (path.endsWith('/users/2fa/accounts') && request.method == 'GET') {
+          return http.Response(jsonEncode({'success': true, 'data': []}), 200);
+        }
+        return http.Response(jsonEncode({'success': true, 'data': []}), 200);
+      });
+
+      final acc = UserAccount(
+        id: 'acc_desk_disable_1',
+        name: 'Ravi Kumar C',
+        displayName: 'Ravi Kumar',
+        username: 'ravinew2004',
+        email: 'ravinew2004@bnxmail.com',
+        avatarLetter: 'R',
+        type: AccountType.personal,
+        isPrimary: true,
+        token: 'desk_jwt_token_789',
+        createdAt: DateTime.now(),
+        lastUsed: DateTime.now(),
+      );
+      final accountProvider = AccountProvider()..addAccount(acc);
+      final securityProvider = SecurityProvider();
+      final authNotifier = AuthNotifier()
+        ..loginSuccess(accessToken: 'desk_jwt_token_789', email: acc.email);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AccountProvider>.value(value: accountProvider),
+            ChangeNotifierProvider<SecurityProvider>.value(value: securityProvider),
+            ChangeNotifierProvider<AuthNotifier>.value(value: authNotifier),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const Scaffold(body: MacOsSecurityView()),
+          ),
+        ),
+      );
+
+      for (int i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+
+      // Synced Enabled state from /users/me
+      expect(securityProvider.is2FAEnabled, isTrue);
+      expect(find.text('Enabled'), findsOneWidget);
+      expect(find.text('Disable'), findsOneWidget);
+
+      await tester.tap(find.text('Disable'));
+      for (int i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+
+      expect(find.text('Disable 2-Step Verification'), findsOneWidget);
+      expect(find.text('Account Password'), findsNWidgets(2));
+      expect(find.text('Verification Code'), findsOneWidget);
+
+      // First attempt: password fails -> stays open with inline error & 2FA still enabled
+      await tester.enterText(find.byType(TextField).first, 'wrongpass');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Disable'));
+      for (int i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(find.text('Incorrect password'), findsOneWidget);
+      expect(securityProvider.is2FAEnabled, isTrue);
+
+      // Second attempt: switch to Verification Code tab and succeed
+      await tester.tap(find.text('Verification Code'));
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(find.text('Authenticator or Recovery Code'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).first, '123456');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Disable'));
+      for (int i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+
+      expect(disableRequests, [
+        {'password': 'wrongpass'},
+        {'code': '123456'},
+      ]);
+      expect(find.text('Disable 2-Step Verification'), findsNothing);
+      expect(securityProvider.is2FAEnabled, isFalse);
+      expect(find.text('Disabled'), findsOneWidget);
+      expect(find.text('Enable'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'SecurityPage (mobile) syncs twoFactorEnabled and opens Disable 2-Step Verification when toggling OFF',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      SharedPreferences.setMockInitialValues({});
+      await LocalStorageService.init();
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        ApiClient.debugClientFactory = null;
+      });
+
+      bool twoFactorEnabledOnServer = true;
+      Map<String, dynamic>? capturedDisableBody;
+
+      ApiClient.debugClientFactory = () => MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/users/me') && request.method == 'GET') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'id': 'u_mob_1',
+                'email': 'ravinew2004@bnxmail.com',
+                'twoFactorEnabled': twoFactorEnabledOnServer,
+              },
+            }),
+            200,
+          );
+        }
+        if (path.endsWith('/users/2fa/disable') && request.method == 'POST') {
+          capturedDisableBody = jsonDecode(request.body) as Map<String, dynamic>;
+          twoFactorEnabledOnServer = false;
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'message': '2FA disabled successfully',
+            }),
+            200,
+          );
+        }
+        return http.Response(jsonEncode({'success': true, 'data': []}), 200);
+      });
+
+      final acc = UserAccount(
+        id: 'acc_mob_disable_1',
+        name: 'Ravi Kumar C',
+        displayName: 'Ravi Kumar',
+        username: 'ravinew2004',
+        email: 'ravinew2004@bnxmail.com',
+        avatarLetter: 'R',
+        type: AccountType.personal,
+        isPrimary: true,
+        token: 'mob_jwt_disable_999',
+        createdAt: DateTime.now(),
+        lastUsed: DateTime.now(),
+      );
+      final accountProvider = AccountProvider()..addAccount(acc);
+      final securityProvider = SecurityProvider();
+      final authNotifier = AuthNotifier()
+        ..loginSuccess(accessToken: 'mob_jwt_disable_999', email: acc.email);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AccountProvider>.value(value: accountProvider),
+            ChangeNotifierProvider<SecurityProvider>.value(value: securityProvider),
+            ChangeNotifierProvider<AuthNotifier>.value(value: authNotifier),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const Scaffold(body: SecurityPage()),
+          ),
+        ),
+      );
+
+      for (int i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(securityProvider.is2FAEnabled, isTrue);
+
+      final switches = find.byType(Switch);
+      await tester.ensureVisible(switches.first);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(switches.first);
+      for (int i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+
+      expect(find.text('Disable 2-Step Verification'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).first, 'MySecretPass!1');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Disable'));
+      for (int i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+
+      expect(capturedDisableBody, {'password': 'MySecretPass!1'});
+      expect(find.text('Disable 2-Step Verification'), findsNothing);
+      expect(securityProvider.is2FAEnabled, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

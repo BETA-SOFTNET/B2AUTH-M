@@ -5,6 +5,7 @@ import '../core/theme/app_text_styles.dart';
 import '../core/providers/account_provider.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/notifiers/auth_notifier.dart';
+import 'b2auth_logo.dart';
 
 class Sidebar extends StatelessWidget {
   final int selectedIndex;
@@ -98,18 +99,10 @@ class Sidebar extends StatelessWidget {
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(9),
-                      child: Transform.scale(
-                        scale: 1.72,
-                        child: Image.asset(
-                          'assets/Auth_img.png',
-                          fit: BoxFit.contain,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const Icon(
-                                Icons.shield_outlined,
-                                color: AppColors.primary,
-                                size: 24,
-                              ),
-                        ),
+                      child: const B2AuthLogoImage(
+                        padding: EdgeInsets.all(3),
+                        fallbackColor: AppColors.primary,
+                        fallbackIconSize: 24,
                       ),
                     ),
                   ),

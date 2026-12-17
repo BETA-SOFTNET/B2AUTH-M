@@ -102,12 +102,39 @@ class SecurityApiService {
     );
   }
 
-  /// Disable 2FA for user account.
+  /// Disable 2FA for user account using either account password or TOTP/recovery code.
   /// Endpoint: POST https://api.bnxmail.com/api/users/2fa/disable
-  Future<ApiResponse> disable2Fa(String accessToken) async {
+  Future<ApiResponse> disable2Fa({
+    required String accessToken,
+    String? password,
+    String? code,
+  }) async {
+    final body = <String, dynamic>{};
+    if (code != null && code.trim().isNotEmpty) {
+      body['code'] = code.trim();
+    } else if (password != null && password.trim().isNotEmpty) {
+      body['password'] = password.trim();
+    }
     return await ApiClient.post(
       ApiConstants.twoFaDisable,
       token: accessToken,
+      body: body.isNotEmpty ? body : null,
     );
+  }
+
+  /// Extracts a 2FA-enabled boolean from `/users/me` whether fields live on
+  /// `data` directly or inside `data['user']`.
+  static bool? parseTwoFactorEnabled(dynamic data) {
+    if (data is! Map) return null;
+    final candidates = <Map>[
+      data,
+      if (data['user'] is Map) data['user'] as Map,
+    ];
+    for (final map in candidates) {
+      final raw =
+          map['twoFactorEnabled'] ?? map['is2FaEnabled'] ?? map['is2faEnabled'];
+      if (raw is bool) return raw;
+    }
+    return null;
   }
 }

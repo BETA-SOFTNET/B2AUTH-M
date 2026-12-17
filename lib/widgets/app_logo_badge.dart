@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
+import 'b2auth_logo.dart';
 
 /// Displays an official app logo asset matching [appName], with clean framing
 /// and a letter-avatar or icon fallback if no matching asset exists.
@@ -121,16 +122,12 @@ class AppLogoBadge extends StatelessWidget {
           border: Border.all(color: AppColors.border, width: 1),
         ),
         child: wrapFrame(
-          Transform.scale(
-            scale: 1.65,
-            child: Image.asset(
-              'assets/Auth_img.png',
-              fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) => _buildFallback(
-                'B',
-                bg: const Color(0xFFEFF6FF),
-                fg: const Color(0xFF2563EB),
-              ),
+          B2AuthLogoImage(
+            padding: EdgeInsets.all(size * 0.12),
+            fallbackBuilder: (_) => _buildFallback(
+              'B',
+              bg: const Color(0xFFEFF6FF),
+              fg: const Color(0xFF2563EB),
             ),
           ),
         ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
+import '../widgets/b2auth_logo.dart';
 import 'auth/login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -132,20 +133,14 @@ class _SplashScreenState extends State<SplashScreen>
                             child: Container(
                               color: Colors.white,
                               padding: EdgeInsets.zero,
-                              child: Transform.scale(
-                                scale: 1.35,
-                                child: Image.asset(
-                                  'assets/Auth_img.png',
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return const Center(
-                                      child: Icon(
-                                        Icons.shield_outlined,
-                                        size: 110,
-                                        color: AppColors.primary,
-                                      ),
-                                    );
-                                  },
+                              child: B2AuthLogoImage(
+                                padding: const EdgeInsets.all(24),
+                                fallbackBuilder: (_) => const Center(
+                                  child: Icon(
+                                    Icons.shield_outlined,
+                                    size: 110,
+                                    color: AppColors.primary,
+                                  ),
                                 ),
                               ),
                             ),
