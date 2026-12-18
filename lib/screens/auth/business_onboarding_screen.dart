@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
@@ -6,6 +7,7 @@ import '../../manage_account_api_bundle/core/network/api_client.dart';
 import '../../manage_account_api_bundle/core/network/token_service.dart';
 import '../../manage_account_api_bundle/data/repositories/user_repository.dart';
 import '../home_screen.dart';
+import '../legal/legal_documents_page.dart';
 import 'auth_session_helper.dart';
 import 'widgets/bnx_auth_widgets.dart';
 
@@ -930,30 +932,36 @@ class _BusinessOnboardingScreenState
                 const SizedBox(width: 10),
                 Expanded(
                   child: RichText(
-                    text: const TextSpan(
-                      style: TextStyle(
+                    text: TextSpan(
+                      style: const TextStyle(
                         fontSize: 13,
                         color: Color(0xFF334155),
                         fontWeight: FontWeight.w400,
                       ),
                       children: [
-                        TextSpan(text: 'I accept the '),
+                        const TextSpan(text: 'I accept the '),
                         TextSpan(
                           text: 'Terms of Service',
-                          style: TextStyle(
+                          recognizer: TapGestureRecognizer()
+                            ..onTap = () => LegalDocumentsPage
+                                .openTermsAndConditions(context),
+                          style: const TextStyle(
                             color: Color(0xFF4F46E5),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        TextSpan(text: ' and '),
+                        const TextSpan(text: ' and '),
                         TextSpan(
                           text: 'Privacy Policy',
-                          style: TextStyle(
+                          recognizer: TapGestureRecognizer()
+                            ..onTap = () => LegalDocumentsPage
+                                .openPrivacyPolicy(context),
+                          style: const TextStyle(
                             color: Color(0xFF4F46E5),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        TextSpan(text: '.'),
+                        const TextSpan(text: '.'),
                       ],
                     ),
                   ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/providers/account_provider.dart';
 import '../../core/models/user_account.dart';
+import '../../core/utils/platform_utils.dart';
 import '../../screens/auth/notifiers/auth_notifier.dart';
 import '../../widgets/profile_avatar.dart';
 import '../../widgets/make_primary_dialogs.dart';
@@ -69,7 +70,12 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
         final double vPadding = maxWidth < 650 ? 20.0 : 36.0;
 
         return SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: vPadding),
+          padding: EdgeInsets.fromLTRB(
+            hPadding,
+            vPadding,
+            hPadding,
+            PlatformUtils.isMobile ? 96.0 : vPadding,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

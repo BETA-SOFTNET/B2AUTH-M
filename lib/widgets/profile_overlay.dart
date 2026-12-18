@@ -12,6 +12,7 @@ import 'profile_avatar.dart';
 import 'neumorphic_card.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/notifiers/auth_notifier.dart';
+import '../screens/legal/legal_documents_page.dart';
 import '../manage_account_api_bundle/screens/manage_account_screen.dart';
 
 class ProfileOverlay extends StatelessWidget {
@@ -259,15 +260,47 @@ class ProfileOverlay extends StatelessWidget {
               ),
               
               const SizedBox(height: 16),
-              const Row(
+              Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('Privacy Policy', style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 4),
-                    child: Text('•', style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
+                  GestureDetector(
+                    onTap: () {
+                      Navigator.pop(context);
+                      LegalDocumentsPage.openPrivacyPolicy(context);
+                    },
+                    child: Text(
+                      'Privacy Policy',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
-                  Text('Terms of Service', style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(
+                      '•',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () {
+                      Navigator.pop(context);
+                      LegalDocumentsPage.openTermsAndConditions(context);
+                    },
+                    child: Text(
+                      'Terms of Service',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ],

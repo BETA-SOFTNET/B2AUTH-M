@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/providers/account_provider.dart';
 import '../../core/models/user_account.dart';
 import '../../core/services/local_storage_service.dart';
+import '../../core/utils/platform_utils.dart';
 import '../theme/macos_theme.dart';
 import '../../manage_account_api_bundle/screens/manage_account_screen.dart';
 
@@ -155,7 +156,12 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
         );
 
         return SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: vPadding),
+          padding: EdgeInsets.fromLTRB(
+            hPadding,
+            vPadding,
+            hPadding,
+            PlatformUtils.isMobile ? 96.0 : vPadding,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

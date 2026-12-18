@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/models/user_account.dart';
 import '../../core/providers/account_provider.dart';
 import '../../screens/auth/notifiers/auth_notifier.dart';
+import '../../screens/legal/legal_documents_page.dart';
 import '../../widgets/b2auth_logo.dart';
 import '../../widgets/profile_avatar.dart';
 import '../theme/macos_theme.dart';
@@ -362,13 +363,56 @@ class MacOsToolbar extends StatelessWidget {
                       const SizedBox(height: 18),
 
                       // 7. Footer
-                      const Text(
-                        'Privacy Policy  •  Terms of Service',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Color(0xFF94A3B8),
-                          fontWeight: FontWeight.w400,
-                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          MouseRegion(
+                            cursor: SystemMouseCursors.click,
+                            child: GestureDetector(
+                              onTap: () {
+                                Navigator.pop(dialogCtx);
+                                LegalDocumentsPage.openPrivacyPolicy(context);
+                              },
+                              child: Text(
+                                'Privacy Policy',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Color(0xFF64748B),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 6),
+                            child: Text(
+                              '•',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Color(0xFF94A3B8),
+                              ),
+                            ),
+                          ),
+                          MouseRegion(
+                            cursor: SystemMouseCursors.click,
+                            child: GestureDetector(
+                              onTap: () {
+                                Navigator.pop(dialogCtx);
+                                LegalDocumentsPage.openTermsAndConditions(
+                                  context,
+                                );
+                              },
+                              child: Text(
+                                'Terms of Service',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Color(0xFF64748B),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

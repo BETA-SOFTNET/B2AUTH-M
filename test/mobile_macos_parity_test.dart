@@ -11,6 +11,7 @@ import 'package:b2auth/core/utils/platform_utils.dart';
 import 'package:b2auth/screens/auth/notifiers/auth_notifier.dart';
 import 'package:b2auth/screens/dashboard/dashboard_page.dart';
 import 'package:b2auth/screens/home_screen.dart';
+import 'package:b2auth/screens/legal/legal_documents_page.dart';
 import 'package:b2auth/screens/settings/settings_page.dart';
 import 'package:b2auth/services/location_provider.dart';
 import 'package:flutter/material.dart';
@@ -174,25 +175,63 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
 
-    // Outer header & bottom tabs (location pill removed)
+    // Outer header & floating icon-only bottom tabs (no text wordings in bottom bar)
     expect(find.text('B2Auth'), findsOneWidget);
     expect(find.text('Set Location'), findsNothing);
     expect(find.byIcon(Icons.gps_fixed), findsNothing);
-    expect(find.text('Dashboard'), findsOneWidget);
-    expect(find.text('Security'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.byIcon(Icons.notifications_none_outlined), findsNothing);
+    expect(find.byIcon(Icons.notifications), findsNothing);
+    expect(find.byTooltip('Dashboard'), findsOneWidget);
+    expect(find.byTooltip('Security'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
+    expect(find.text('Dashboard'), findsNothing);
+    expect(find.text('Security'), findsNothing);
+    expect(find.text('Settings'), findsNothing);
     expect(find.text('MFA'), findsNothing);
     expect(find.text('Admin'), findsOneWidget);
 
     // Switch to Security tab
-    await tester.tap(find.text('Security'));
+    await tester.tap(find.byTooltip('Security'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Security Dashboard'), findsOneWidget);
 
     // Switch to Settings tab
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Account Settings'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('LegalDocumentsPage renders Privacy Policy and Terms & Conditions cleanly on mobile and desktop', (tester) async {
+    for (final size in [const Size(360, 780), const Size(1280, 800)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: LegalDocumentsPage(
+            key: ValueKey('legal_$size'),
+            initialDocument: LegalDocumentType.privacyPolicy,
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text('Privacy Policy: b2auth'), findsOneWidget);
+      expect(find.text('1. Introduction'), findsOneWidget);
+      expect(find.text('5. User Rights (Compliance)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Terms'));
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text('Terms and Conditions for b2auth'), findsOneWidget);
+      expect(find.text('1. Scope of Service'), findsOneWidget);
+      expect(find.text('5. Limitation of Liability'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
   });
 }

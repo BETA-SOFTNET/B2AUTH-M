@@ -7,11 +7,9 @@ import '../core/theme/app_colors.dart';
 import '../core/providers/settings_provider.dart';
 import '../core/providers/account_provider.dart';
 import '../core/services/local_storage_service.dart';
-import '../core/providers/notification_provider.dart';
 import 'dashboard/dashboard_page.dart';
 import 'security/security_page.dart';
 import 'settings/settings_page.dart';
-import 'notifications/notifications_page.dart';
 import '../core/utils/platform_utils.dart';
 import '../macos/screens/macos_home_shell.dart';
 import '../macos/theme/macos_theme.dart';
@@ -42,7 +40,6 @@ class _HomeScreenState extends State<HomeScreen> {
       SettingsPage(
         onSwitchTab: (index) => setState(() => _selectedIndex = index),
       ),
-      const NotificationsPage(),
     ];
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -95,7 +92,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       backgroundColor: MacOsTheme.background,
+      extendBody: true,
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             _buildTopBar(settings.accentColor),
@@ -118,10 +117,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildTopBar(Color accentColor) {
     final accountProvider = context.watch<AccountProvider>();
-    final notificationProvider = context.watch<NotificationProvider>();
-    final unreadCount = notificationProvider.notifications
-        .where((n) => !n.isRead)
-        .length;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -165,61 +160,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const Spacer(),
-          // Alerts / Notifications Icon Button with Badge
-          GestureDetector(
-            onTap: () {
-              setState(() {
-                _selectedIndex = 3; // Index of NotificationsPage
-              });
-            },
-            child: Container(
-              height: 36,
-              width: 36,
-              margin: const EdgeInsets.only(right: 10),
-              decoration: BoxDecoration(
-                color: _selectedIndex == 3
-                    ? accentColor.withValues(alpha: 0.1)
-                    : const Color(0xFFF8FAFC),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: _selectedIndex == 3
-                      ? accentColor.withValues(alpha: 0.3)
-                      : AppColors.border,
-                ),
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Icon(
-                    _selectedIndex == 3
-                        ? Icons.notifications
-                        : Icons.notifications_none_outlined,
-                    color: _selectedIndex == 3
-                        ? accentColor
-                        : AppColors.textSecondary,
-                    size: 20,
-                  ),
-                  if (unreadCount > 0)
-                    Positioned(
-                      top: 7,
-                      right: 7,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: AppColors.error,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white,
-                            width: 1.2,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
           GestureDetector(
             key: _avatarKey,
             onTap: _showProfileOverlay,
@@ -230,11 +170,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 border: Border.all(color: AppColors.border, width: 1),
               ),
               child: ProfileAvatar(
-                letter:
-                    accountProvider.selectedAccount?.avatarLetter ?? 'R',
+                letter: accountProvider.selectedAccount?.avatarLetter ?? 'R',
                 imageUrl: accountProvider.selectedAccount?.avatarUrl,
-                imagePath:
-                    accountProvider.selectedAccount?.profileImagePath,
+                imagePath: accountProvider.selectedAccount?.profileImagePath,
                 size: 34,
               ),
             ),
@@ -245,53 +183,52 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildBottomNavigationBar(Color accentColor) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, -3),
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(36),
+            border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0F172A).withValues(alpha: 0.10),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
+              ),
+            ],
           ),
-        ],
-        border: const Border(
-          top: BorderSide(color: AppColors.border, width: 1),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      child: SafeArea(
-        top: false,
-        child: Row(
-          children: [
-            Expanded(
-              child: _buildNavItem(
-                0,
-                Icons.dashboard_outlined,
-                Icons.dashboard_rounded,
-                'Dashboard',
-                accentColor,
+          child: Row(
+            children: [
+              Expanded(
+                child: _buildNavItem(
+                  0,
+                  Icons.dashboard_outlined,
+                  Icons.dashboard_rounded,
+                  'Dashboard',
+                ),
               ),
-            ),
-            Expanded(
-              child: _buildNavItem(
-                1,
-                Icons.vpn_key_outlined,
-                Icons.vpn_key_rounded,
-                'Security',
-                accentColor,
+              Expanded(
+                child: _buildNavItem(
+                  1,
+                  Icons.vpn_key_outlined,
+                  Icons.vpn_key_rounded,
+                  'Security',
+                ),
               ),
-            ),
-            Expanded(
-              child: _buildNavItem(
-                2,
-                Icons.settings_outlined,
-                Icons.settings_rounded,
-                'Settings',
-                accentColor,
+              Expanded(
+                child: _buildNavItem(
+                  2,
+                  Icons.settings_outlined,
+                  Icons.settings_rounded,
+                  'Settings',
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -302,46 +239,32 @@ class _HomeScreenState extends State<HomeScreen> {
     IconData outlineIcon,
     IconData solidIcon,
     String label,
-    Color accentColor,
   ) {
     final bool isSelected = _selectedIndex == index;
-    final Color color = isSelected ? accentColor : AppColors.textSecondary;
+    const Color activeBlue = Color(0xFF1A73E8);
+    const Color inactiveGrey = Color(0xFF64748B);
 
-    return InkWell(
-      onTap: () => setState(() => _selectedIndex = index),
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? accentColor.withValues(alpha: 0.1)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                isSelected ? solidIcon : outlineIcon,
-                color: color,
-                size: 22,
-              ),
+    return Tooltip(
+      message: label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => setState(() => _selectedIndex = index),
+          borderRadius: BorderRadius.circular(30),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            decoration: BoxDecoration(
+              color: isSelected ? activeBlue : Colors.transparent,
+              borderRadius: BorderRadius.circular(30),
             ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: color,
-              ),
+            alignment: Alignment.center,
+            child: Icon(
+              isSelected ? solidIcon : outlineIcon,
+              color: isSelected ? Colors.white : inactiveGrey,
+              size: 22,
             ),
-          ],
+          ),
         ),
       ),
     );

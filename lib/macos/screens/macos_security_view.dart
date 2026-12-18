@@ -9,6 +9,7 @@ import '../../core/services/auth_api_service.dart';
 import '../../core/services/security_api_service.dart';
 import '../../core/services/user_profile_api_service.dart';
 import '../../core/services/local_storage_service.dart';
+import '../../core/utils/platform_utils.dart';
 import '../../screens/auth/notifiers/auth_notifier.dart';
 import '../../widgets/app_logo_badge.dart';
 import '../../widgets/disable_2fa_dialog.dart';
@@ -1325,9 +1326,11 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
         final double vPadding = maxWidth < 650 ? 20.0 : 36.0;
 
         return SingleChildScrollView(
-          padding: EdgeInsets.symmetric(
-            horizontal: hPadding,
-            vertical: vPadding,
+          padding: EdgeInsets.fromLTRB(
+            hPadding,
+            vPadding,
+            hPadding,
+            PlatformUtils.isMobile ? 96.0 : vPadding,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1347,8 +1350,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                 'Settings and recommendations to help you keep your account secure.',
                 style: TextStyle(fontSize: 14, color: MacOsTheme.textTertiary),
               ),
-              const SizedBox(height: 32),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
               if (_twoFaStatusBanner != null) ...[
                 Container(
                   width: double.infinity,
@@ -1391,8 +1393,8 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                     ],
                   ),
                 ),
-              ],
-              const SizedBox(height: 16),
+              ] else
+                const SizedBox(height: 4),
 
               if (isMultiColumn)
                 // Two Column Grid (Wide screen)
@@ -1739,16 +1741,15 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Flexible(
+            Expanded(
               child: Row(
-                mainAxisSize: MainAxisSize.min,
                 children: const [
                   Icon(
                     Icons.smartphone_rounded,
                     size: 14,
                     color: MacOsTheme.textTertiary,
                   ),
-                  SizedBox(width: 8),
+                  SizedBox(width: 6),
                   Flexible(
                     child: Text(
                       'CLOUD AUTHENTICATOR',
@@ -1756,7 +1757,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         color: MacOsTheme.textTertiary,
-                        letterSpacing: 0.8,
+                        letterSpacing: 0.6,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1765,26 +1766,25 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
               ),
             ),
             const SizedBox(width: 8),
-            Flexible(
-              child: ElevatedButton.icon(
-                onPressed: _showAddAuthenticatorModal,
-                icon: const Icon(Icons.add, size: 14, color: Colors.white),
-                label: const Text(
-                  'Add account',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-                  overflow: TextOverflow.ellipsis,
+            ElevatedButton.icon(
+              onPressed: _showAddAuthenticatorModal,
+              icon: const Icon(Icons.add, size: 14, color: Colors.white),
+              label: const Text(
+                'Add account',
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: MacOsTheme.brandBlue,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: MacOsTheme.brandBlue,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
                 ),
               ),
             ),
