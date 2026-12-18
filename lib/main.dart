@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
+import 'package:image_picker_android/image_picker_android.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:provider/provider.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/splash_screen.dart';
@@ -19,6 +21,13 @@ import 'standalone_macos_storage/core/network/token_service.dart'
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  final ImagePickerPlatform imagePickerImplementation =
+      ImagePickerPlatform.instance;
+  if (imagePickerImplementation is ImagePickerAndroid) {
+    imagePickerImplementation.useAndroidPhotoPicker = true;
+  }
+
   await LocalStorageService.init();
 
   storage_token.TokenService.externalTokenResolver = ([String? email]) async {

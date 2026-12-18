@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:b2auth/core/utils/platform_utils.dart';
 import '../core/network/api_exception.dart';
 import '../core/network/token_service.dart';
 import '../core/widgets/avatar_widget.dart';
@@ -1299,58 +1301,81 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
   // ═══════════════════════════════════════════════════════════════════════════
   Future<void> _pickAndUploadPhoto() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.image,
-        allowMultiple: false,
-        withData: true,
-      );
+      Uint8List? fileBytes;
+      String? filePath;
+      String fileName = 'profile_photo.jpg';
+      String ext = 'jpg';
 
-      if (result != null && result.files.isNotEmpty) {
-        setState(() => _isLoading = true);
-        final file = result.files.first;
-        Uint8List? fileBytes = file.bytes;
-        final filePath = file.path;
-
-        if (fileBytes == null && filePath != null) {
-          try {
-            final f = File(filePath);
-            if (f.existsSync()) {
-              fileBytes = await f.readAsBytes();
+      if (PlatformUtils.isMobile) {
+        final XFile? photo = await ImagePicker().pickImage(
+          source: ImageSource.gallery,
+          imageQuality: 85,
+        );
+        if (photo != null) {
+          fileBytes = await photo.readAsBytes();
+          filePath = photo.path;
+          if (photo.name.isNotEmpty) {
+            fileName = photo.name;
+            if (photo.name.contains('.')) {
+              ext = photo.name.split('.').last.toLowerCase();
             }
-          } catch (e) {
-            print('[FILE READ ERROR] $e');
           }
         }
+      } else {
+        final result = await FilePicker.platform.pickFiles(
+          type: FileType.image,
+          allowMultiple: false,
+          withData: true,
+        );
 
-        if (fileBytes != null || (filePath != null && filePath.isNotEmpty)) {
-          final activeAccount = ref.read(activeAccountProvider);
-          final accountId = activeAccount.email.isNotEmpty
-              ? activeAccount.email
-              : activeAccount.id;
-          final ext = (file.extension ?? 'jpg').toLowerCase();
-          final mime = ext == 'png' ? 'image/png' : 'image/jpeg';
-          final localPreviewUri = fileBytes != null
-              ? 'data:$mime;base64,${base64Encode(fileBytes)}'
-              : (filePath ?? '');
+        if (result != null && result.files.isNotEmpty) {
+          final file = result.files.first;
+          fileBytes = file.bytes;
+          filePath = file.path;
+          fileName = file.name;
+          ext = (file.extension ?? 'jpg').toLowerCase();
 
-          await ref
-              .read(accountsProvider.notifier)
-              .updateAvatar(
-                accountId,
-                localPreviewUri,
-                bytes: fileBytes,
-                filePath: filePath,
-                filename: file.name,
-              );
-
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Profile photo updated successfully'),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
+          if (fileBytes == null && filePath != null) {
+            try {
+              final f = File(filePath);
+              if (f.existsSync()) {
+                fileBytes = await f.readAsBytes();
+              }
+            } catch (e) {
+              print('[FILE READ ERROR] $e');
+            }
           }
+        }
+      }
+
+      if (fileBytes != null || (filePath != null && filePath.isNotEmpty)) {
+        setState(() => _isLoading = true);
+        final activeAccount = ref.read(activeAccountProvider);
+        final accountId = activeAccount.email.isNotEmpty
+            ? activeAccount.email
+            : activeAccount.id;
+        final mime = ext == 'png' ? 'image/png' : 'image/jpeg';
+        final localPreviewUri = fileBytes != null
+            ? 'data:$mime;base64,${base64Encode(fileBytes)}'
+            : (filePath ?? '');
+
+        await ref
+            .read(accountsProvider.notifier)
+            .updateAvatar(
+              accountId,
+              localPreviewUri,
+              bytes: fileBytes,
+              filePath: filePath,
+              filename: fileName,
+            );
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Profile photo updated successfully'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
         }
       }
     } catch (e) {
