@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../core/utils/platform_utils.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_text_styles.dart';
 import '../core/providers/account_provider.dart';
@@ -71,7 +72,7 @@ class ProfileOverlay extends StatelessWidget {
                       onTap: () async {
                         try {
                           String? pickedPath;
-                          try {
+                          if (PlatformUtils.isMobile) {
                             final picker = ImagePicker();
                             final XFile? image = await picker.pickImage(
                               source: ImageSource.gallery,
@@ -80,15 +81,13 @@ class ProfileOverlay extends StatelessWidget {
                             if (image != null) {
                               pickedPath = image.path;
                             }
-                          } catch (pickerErr) {
-                            debugPrint('ImagePicker note: $pickerErr');
-                          }
-
-                          if (pickedPath == null) {
+                          } else {
                             final result = await FilePicker.platform.pickFiles(
                               type: FileType.image,
                             );
-                            if (result != null && result.files.isNotEmpty && result.files.single.path != null) {
+                            if (result != null &&
+                                result.files.isNotEmpty &&
+                                result.files.single.path != null) {
                               pickedPath = result.files.single.path;
                             }
                           }
