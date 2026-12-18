@@ -170,9 +170,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 border: Border.all(color: AppColors.border, width: 1),
               ),
               child: ProfileAvatar(
-                letter: accountProvider.selectedAccount?.avatarLetter ?? 'R',
+                letter:
+                    accountProvider.selectedAccount?.avatarLetter ?? 'R',
                 imageUrl: accountProvider.selectedAccount?.avatarUrl,
-                imagePath: accountProvider.selectedAccount?.profileImagePath,
+                imagePath:
+                    accountProvider.selectedAccount?.profileImagePath,
                 size: 34,
               ),
             ),
