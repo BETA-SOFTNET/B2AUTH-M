@@ -1170,34 +1170,6 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         ),
 
         const SizedBox(height: 18),
-        _buildSidebarSectionHeader('APPLICATION STORAGE'),
-        const SizedBox(height: 6),
-
-        _buildSidebarItem(
-          tab: _StorageTab.bnxMail,
-          onSelect: () => selectTab(_StorageTab.bnxMail),
-          iconBuilder: (isSelected) => _buildAppIcon(
-            'BNX Mail',
-            size: 18,
-            tintColor: isSelected ? Colors.white : null,
-          ),
-          title: 'BNX Mail',
-        ),
-        _buildSidebarItem(
-          tab: _StorageTab.cliks,
-          onSelect: () => selectTab(_StorageTab.cliks),
-          iconBuilder: (isSelected) => _buildAppIcon('Cliks', size: 18),
-          title: 'Cliks',
-        ),
-        _buildSidebarItem(
-          tab: _StorageTab.cliksBusiness,
-          onSelect: () => selectTab(_StorageTab.cliksBusiness),
-          iconBuilder: (isSelected) =>
-              _buildAppIcon('Cliks Business', size: 18),
-          title: 'Cliks Business',
-        ),
-
-        const SizedBox(height: 18),
         _buildSidebarSectionHeader('STORAGE MANAGEMENT'),
         const SizedBox(height: 6),
 

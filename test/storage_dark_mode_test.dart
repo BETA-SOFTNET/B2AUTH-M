@@ -294,7 +294,8 @@ void main() {
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
 
-          expect(find.text('APPLICATION STORAGE'), findsOneWidget);
+          expect(find.text('STORAGE MANAGEMENT'), findsOneWidget);
+          expect(find.text('APPLICATION STORAGE'), findsNothing);
           expect(find.byIcon(Icons.menu_rounded), findsNothing);
 
           // 2. Resize/minimize window down to 820x780 (matching compact desktop window)
@@ -302,7 +303,7 @@ void main() {
           await tester.pumpAndSettle();
 
           // Left sidebar is hidden behind hamburger line icon; back arrow stays accessible
-          expect(find.text('APPLICATION STORAGE'), findsNothing);
+          expect(find.text('STORAGE MANAGEMENT'), findsNothing);
           expect(find.byIcon(Icons.menu_rounded), findsOneWidget);
           expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
 
@@ -322,26 +323,18 @@ void main() {
 
           expect(find.text('BETA'), findsOneWidget);
           expect(find.text('STORAGE ECOSYSTEM'), findsOneWidget);
-          expect(find.text('APPLICATION STORAGE'), findsOneWidget);
+          expect(find.text('STORAGE MANAGEMENT'), findsOneWidget);
+          expect(find.text('APPLICATION STORAGE'), findsNothing);
           expect(find.textContaining('Sign Out ('), findsOneWidget);
           expect(find.byType(BackdropFilter), findsOneWidget);
 
-          // Close via close button, then reopen and navigate to Cliks Business
+          // Close via close button, then reopen and navigate through sidebar items
           await tester.tap(find.byIcon(Icons.close_rounded));
           await tester.pumpAndSettle();
           expect(find.text('STORAGE ECOSYSTEM'), findsNothing);
 
-          await tester.tap(find.byIcon(Icons.menu_rounded));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Cliks Business').last);
-          await tester.pumpAndSettle();
-
-          expect(find.text('STORAGE ECOSYSTEM'), findsNothing);
-          expect(find.text('Cliks Business Storage'), findsOneWidget);
-          expect(tester.takeException(), isNull);
-
-          // Test BNX Mail and Storage Usage & Settings in minimized 820x780 window
-          for (final label in ['BNX Mail', 'Storage Usage', 'Recycle Bin', 'Manage Apps', 'Settings']) {
+          // Test Storage Usage, Recycle Bin, Manage Apps & Settings in minimized 820x780 window
+          for (final label in ['Storage Usage', 'Recycle Bin', 'Manage Apps', 'Settings']) {
             await tester.tap(find.byIcon(Icons.menu_rounded));
             await tester.pumpAndSettle();
             await tester.tap(find.text(label).last);
@@ -356,7 +349,8 @@ void main() {
           // Expand window back to 1440x900: permanent sidebar returns automatically
           tester.view.physicalSize = const Size(1440, 900);
           await tester.pumpAndSettle();
-          expect(find.text('APPLICATION STORAGE'), findsOneWidget);
+          expect(find.text('STORAGE MANAGEMENT'), findsOneWidget);
+          expect(find.text('APPLICATION STORAGE'), findsNothing);
           expect(find.byIcon(Icons.menu_rounded), findsNothing);
           expect(tester.takeException(), isNull);
         } finally {

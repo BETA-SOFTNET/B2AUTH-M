@@ -190,6 +190,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: Container(
+          height: 60,
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
             color: Colors.white,
@@ -255,16 +256,17 @@ class _HomeScreenState extends State<HomeScreen> {
           borderRadius: BorderRadius.circular(30),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(vertical: 11),
+            height: 46,
             decoration: BoxDecoration(
               color: isSelected ? activeBlue : Colors.transparent,
               borderRadius: BorderRadius.circular(30),
             ),
-            alignment: Alignment.center,
-            child: Icon(
-              isSelected ? solidIcon : outlineIcon,
-              color: isSelected ? Colors.white : inactiveGrey,
-              size: 22,
+            child: Center(
+              child: Icon(
+                isSelected ? solidIcon : outlineIcon,
+                color: isSelected ? Colors.white : inactiveGrey,
+                size: 22,
+              ),
             ),
           ),
         ),

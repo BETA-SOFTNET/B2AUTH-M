@@ -184,6 +184,7 @@ void main() {
     expect(find.byTooltip('Dashboard'), findsOneWidget);
     expect(find.byTooltip('Security'), findsOneWidget);
     expect(find.byTooltip('Settings'), findsOneWidget);
+    expect(tester.getSize(find.byTooltip('Dashboard')).height, lessThanOrEqualTo(60));
     expect(find.text('Dashboard'), findsNothing);
     expect(find.text('Security'), findsNothing);
     expect(find.text('Settings'), findsNothing);
