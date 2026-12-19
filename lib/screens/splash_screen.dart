@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/auth/auth_controller.dart';
+import '../core/auth/auth_state.dart';
+import '../core/network/connectivity_checker.dart';
 import '../core/theme/app_colors.dart';
 import '../widgets/b2auth_logo.dart';
 import 'auth/login_screen.dart';
+import 'home_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -18,6 +23,9 @@ class _SplashScreenState extends State<SplashScreen>
   late Animation<double> _progressAnimation;
 
   String _loadingStatus = 'Initializing Zero-Trust Engine...';
+  bool _isOfflineBlocked = false;
+  bool _isRetryingConnection = false;
+  AuthSessionState? _lastAuthState;
 
   @override
   void initState() {
@@ -58,19 +66,90 @@ class _SplashScreenState extends State<SplashScreen>
       }
     });
 
-    _controller.forward().then((_) {
-      if (mounted) {
-        Navigator.of(context).pushReplacement(
-          PageRouteBuilder(
-            pageBuilder: (_, animation, _) => const LoginScreen(),
-            transitionsBuilder: (_, animation, _, child) {
-              return FadeTransition(opacity: animation, child: child);
-            },
-            transitionDuration: const Duration(milliseconds: 500),
-          ),
-        );
+    _controller.forward().then((_) async {
+      final connectivityFuture = ConnectivityChecker.hasInternet();
+      Future<AuthSessionState?> bootstrapFuture;
+      try {
+        final container = ProviderScope.containerOf(context, listen: false);
+        bootstrapFuture = container
+            .read(authControllerProvider.notifier)
+            .bootstrap()
+            .then<AuthSessionState?>((s) {
+              _lastAuthState = s;
+              return s;
+            });
+      } catch (_) {
+        bootstrapFuture = Future.value(null);
       }
+
+      final isOnline = await connectivityFuture;
+      if (!mounted) return;
+
+      if (!isOnline) {
+        setState(() {
+          _isOfflineBlocked = true;
+          _loadingStatus = 'Connect to internet';
+        });
+        return;
+      }
+
+      final authState = await bootstrapFuture;
+      if (!mounted) return;
+      _lastAuthState = authState;
+      _navigateFromBootstrap(authState);
     });
+  }
+
+  void _navigateFromBootstrap(AuthSessionState? authState) {
+    if (!mounted) return;
+    final Widget targetScreen = (authState != null && authState.isSignedIn)
+        ? const HomeScreen()
+        : const LoginScreen();
+
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder(
+        pageBuilder: (_, animation, _) => targetScreen,
+        transitionsBuilder: (_, animation, _, child) {
+          return FadeTransition(opacity: animation, child: child);
+        },
+        transitionDuration: const Duration(milliseconds: 500),
+      ),
+    );
+
+    if (authState?.status == AuthStatus.sessionExpired &&
+        authState?.errorMessage != null) {
+      ScaffoldMessenger.maybeOf(
+        context,
+      )?.showSnackBar(SnackBar(content: Text(authState!.errorMessage!)));
+    }
+  }
+
+  Future<void> _retryConnection() async {
+    if (_isRetryingConnection) return;
+    setState(() {
+      _isRetryingConnection = true;
+      _loadingStatus = 'Checking internet connection...';
+    });
+
+    final isOnline = await ConnectivityChecker.hasInternet();
+    if (!mounted) return;
+
+    if (!isOnline) {
+      setState(() {
+        _isRetryingConnection = false;
+        _isOfflineBlocked = true;
+        _loadingStatus = 'Connect to internet';
+      });
+      return;
+    }
+
+    AuthSessionState? authState = _lastAuthState;
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      authState = await container.read(authControllerProvider.notifier).bootstrap();
+    } catch (_) {}
+    if (!mounted) return;
+    _navigateFromBootstrap(authState);
   }
 
   @override
@@ -176,40 +255,119 @@ class _SplashScreenState extends State<SplashScreen>
                   ),
                 ),
                 const SizedBox(height: 56),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 56),
-                  child: AnimatedBuilder(
-                    animation: _progressAnimation,
-                    builder: (context, child) {
-                      return Column(
+                if (_isOfflineBlocked)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    child: Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: Colors.redAccent.withValues(alpha: 0.3),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.05),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: LinearProgressIndicator(
-                              value: _progressAnimation.value,
-                              minHeight: 6,
-                              backgroundColor: AppColors.primary.withValues(
-                                alpha: 0.1,
-                              ),
-                              valueColor: const AlwaysStoppedAnimation<Color>(
-                                AppColors.primary,
-                              ),
+                          const Icon(
+                            Icons.wifi_off_rounded,
+                            size: 36,
+                            color: Colors.redAccent,
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Connect to internet',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
                             ),
                           ),
-                          const SizedBox(height: 16),
-                          Text(
-                            _loadingStatus,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
+                          const SizedBox(height: 6),
+                          const Text(
+                            'No internet connection detected. Please check your Wi-Fi or mobile data and try again.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13,
                               color: AppColors.textSecondary,
                             ),
                           ),
+                          const SizedBox(height: 16),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              ElevatedButton.icon(
+                                onPressed: _isRetryingConnection
+                                    ? null
+                                    : _retryConnection,
+                                icon: _isRetryingConnection
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(Icons.refresh_rounded, size: 18),
+                                label: const Text('Retry'),
+                              ),
+                              if (_lastAuthState?.isSignedIn == true) ...[
+                                const SizedBox(width: 12),
+                                TextButton(
+                                  onPressed: () =>
+                                      _navigateFromBootstrap(_lastAuthState),
+                                  child: const Text('Continue Offline'),
+                                ),
+                              ],
+                            ],
+                          ),
                         ],
-                      );
-                    },
+                      ),
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 56),
+                    child: AnimatedBuilder(
+                      animation: _progressAnimation,
+                      builder: (context, child) {
+                        return Column(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: LinearProgressIndicator(
+                                value: _progressAnimation.value,
+                                minHeight: 6,
+                                backgroundColor: AppColors.primary.withValues(
+                                  alpha: 0.1,
+                                ),
+                                valueColor: const AlwaysStoppedAnimation<Color>(
+                                  AppColors.primary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              _loadingStatus,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
-                ),
               ],
             ),
           ),

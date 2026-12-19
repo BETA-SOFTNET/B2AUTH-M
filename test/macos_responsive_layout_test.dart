@@ -329,9 +329,10 @@ void main() {
         print('DIALOG 500 OVERFLOW: ${errorDetails?.toString()}');
       }
 
-      // Verify the dialog opened with all controls and zero overflow
+      // Verify the dialog opened cleanly with Manual Entry controls and zero camera/overflow
       expect(find.text('Add Authenticator Account'), findsOneWidget);
-      expect(find.text('Request Camera Permissions'), findsOneWidget);
+      expect(find.text('Enter Account Details'), findsOneWidget);
+      expect(find.text('Request Camera Permissions'), findsNothing);
       expect(find.text('Cancel'), findsOneWidget);
       expect(errorDetails, isNull);
     });

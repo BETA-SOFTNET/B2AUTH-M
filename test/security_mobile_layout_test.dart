@@ -222,10 +222,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // Switch to Manual Entry
-      await tester.tap(find.text('Manual Entry'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+      // Enter Account Details directly in Manual Entry modal
 
       // Fill Account Name and Secret Key
       final textFields = find.byType(TextField);
@@ -340,9 +337,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      await tester.tap(find.text('Manual Entry'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+      // Enter Account Details directly in Manual Entry modal
 
       final textFields = find.byType(TextField);
       await tester.enterText(textFields.at(0), 'AWS Console');
@@ -622,6 +617,130 @@ void main() {
       expect(find.text('Disable 2-Step Verification'), findsNothing);
       expect(securityProvider.is2FAEnabled, isFalse);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'MacOsSecurityView fetches Active Sessions and Third-Party Apps per active account and re-fetches on account switch',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await LocalStorageService.init();
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        ApiClient.debugClientFactory = null;
+      });
+
+      ApiClient.debugClientFactory = () => MockClient((request) async {
+        final auth = request.headers['Authorization'];
+        final path = request.url.path;
+        if (path.endsWith('/auth/sessions') && request.method == 'GET') {
+          if (auth == 'Bearer token_acc_1') {
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'data': [
+                  {'id': 's1', 'deviceInfo': 'Pixel 8 Pro', 'ipAddress': '10.0.0.1', 'browser': 'Android App'},
+                ],
+              }),
+              200,
+            );
+          }
+          if (auth == 'Bearer token_acc_2') {
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'data': [
+                  {'id': 's2', 'deviceInfo': 'MacBook Air M3', 'ipAddress': '10.0.0.2', 'browser': 'Safari'},
+                ],
+              }),
+              200,
+            );
+          }
+        }
+        if (path.endsWith('/auth/sessions/external') && request.method == 'GET') {
+          if (auth == 'Bearer token_acc_1') {
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'data': [
+                  {'id': 'e1', 'appName': 'BNX Mail', 'ipAddress': '10.0.0.1', 'browser': 'Chrome'},
+                ],
+              }),
+              200,
+            );
+          }
+          if (auth == 'Bearer token_acc_2') {
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'data': [
+                  {'id': 'e2', 'appName': 'Cliks Business', 'ipAddress': '10.0.0.2', 'browser': 'Edge'},
+                ],
+              }),
+              200,
+            );
+          }
+        }
+        return http.Response(jsonEncode({'success': true, 'data': []}), 200);
+      });
+
+      final acc1 = UserAccount(
+        id: 'id-1',
+        name: 'Account One',
+        displayName: 'Account One',
+        username: 'one',
+        email: 'one@bnxmail.com',
+        avatarLetter: 'O',
+        createdAt: DateTime.now(),
+        lastUsed: DateTime.now(),
+        type: AccountType.personal,
+        token: 'token_acc_1',
+      );
+      final acc2 = UserAccount(
+        id: 'id-2',
+        name: 'Account Two',
+        displayName: 'Account Two',
+        username: 'two',
+        email: 'two@bnxmail.com',
+        avatarLetter: 'T',
+        createdAt: DateTime.now(),
+        lastUsed: DateTime.now(),
+        type: AccountType.business,
+        token: 'token_acc_2',
+      );
+
+      final accountProvider = AccountProvider();
+      accountProvider.addAccount(acc1);
+      accountProvider.addAccount(acc2);
+      accountProvider.switchAccount(acc1.id);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: accountProvider),
+            ChangeNotifierProvider(create: (_) => AuthNotifier()),
+            ChangeNotifierProvider(create: (_) => SecurityProvider()),
+          ],
+          child: const MaterialApp(home: Scaffold(body: MacOsSecurityView())),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pixel 8 Pro'), findsOneWidget);
+      expect(find.text('BNX Mail'), findsOneWidget);
+      expect(find.text('MacBook Air M3'), findsNothing);
+
+      // Switch to account 2 -> MacOsSecurityView must re-fetch with token_acc_2
+      accountProvider.switchAccount(acc2.id);
+      await tester.pumpAndSettle();
+
+      expect(find.text('MacBook Air M3'), findsOneWidget);
+      expect(find.text('Cliks Business'), findsOneWidget);
+      expect(find.text('Pixel 8 Pro'), findsNothing);
+      expect(find.text('BNX Mail'), findsNothing);
     },
   );
 }

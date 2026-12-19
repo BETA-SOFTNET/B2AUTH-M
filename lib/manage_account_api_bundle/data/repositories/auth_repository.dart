@@ -35,11 +35,6 @@ class AuthRepository {
       throw const ApiException(statusCode: 401, message: 'Invalid credentials');
     }
 
-    await TokenService.saveTokens(
-      accessToken: accessToken,
-      refreshToken: refreshToken,
-    );
-
     // Build a minimal user model from login response
     final userJson = data['user'] is Map
         ? Map<String, dynamic>.from(data['user'] as Map)
@@ -52,11 +47,26 @@ class AuthRepository {
         ? UserModel.fromJson(userJson)
         : UserModel(name: email.split('@').first, email: email);
 
-    await TokenService.saveUserInfo(email: user.email, name: user.name);
+    final resolvedEmail =
+        (user.email.trim().isNotEmpty ? user.email : email).trim().toLowerCase();
+    final normalizedEmail =
+        resolvedEmail.contains('@') ? resolvedEmail : '$resolvedEmail@bnxmail.com';
+
+    await TokenService.saveTokens(
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+      email: normalizedEmail,
+    );
+
+    await TokenService.saveUserInfo(
+      email: normalizedEmail,
+      name: user.name,
+      accessToken: accessToken,
+    );
     if (userJson.isNotEmpty) {
       final existingSettings =
-          await TokenService.getUserSettings(user.email) ?? {};
-      await TokenService.saveUserSettings(user.email, {
+          await TokenService.getUserSettings(normalizedEmail) ?? {};
+      await TokenService.saveUserSettings(normalizedEmail, {
         ...existingSettings,
         ...userJson,
       });
@@ -69,7 +79,7 @@ class AuthRepository {
           (userJson['industry'] != null &&
               userJson['industry'].toString().isNotEmpty)) {
         await TokenService.setBusinessOnboardingCompleted(
-          user.email,
+          normalizedEmail,
           completed: true,
         );
       }
@@ -77,13 +87,13 @@ class AuthRepository {
     final avatarFromResponse =
         userJson['avatarUrl']?.toString() ?? userJson['avatar']?.toString();
     if (avatarFromResponse != null && avatarFromResponse.isNotEmpty) {
-      await TokenService.saveUserAvatar(user.email, avatarFromResponse);
+      await TokenService.saveUserAvatar(normalizedEmail, avatarFromResponse);
     } else {
       // Non-blocking background fetch of user profile avatar
-      UserRepository.getProfile()
+      UserRepository.getProfile(email: normalizedEmail)
           .then((profile) {
             if (profile?.avatarUrl != null && profile!.avatarUrl!.isNotEmpty) {
-              TokenService.saveUserAvatar(user.email, profile.avatarUrl!);
+              TokenService.saveUserAvatar(normalizedEmail, profile.avatarUrl!);
             }
           })
           .catchError((_) {});
@@ -278,15 +288,24 @@ class AuthRepository {
     final accessToken = data['accessToken']?.toString() ?? '';
     final refreshToken = data['refreshToken']?.toString() ?? '';
     if (accessToken.isNotEmpty) {
-      await TokenService.saveTokens(
-        accessToken: accessToken,
-        refreshToken: refreshToken,
-      );
       final userJson = data['user'] as Map<String, dynamic>? ?? {};
       final user = userJson.isNotEmpty
           ? UserModel.fromJson(userJson)
           : UserModel(name: emailName, email: '$emailName@bnxmail.com');
-      await TokenService.saveUserInfo(email: user.email, name: user.name);
+      final normalizedEmail =
+          (user.email.trim().isNotEmpty ? user.email : '$emailName@bnxmail.com')
+              .trim()
+              .toLowerCase();
+      await TokenService.saveTokens(
+        accessToken: accessToken,
+        refreshToken: refreshToken,
+        email: normalizedEmail,
+      );
+      await TokenService.saveUserInfo(
+        email: normalizedEmail,
+        name: user.name,
+        accessToken: accessToken,
+      );
       return user;
     }
 

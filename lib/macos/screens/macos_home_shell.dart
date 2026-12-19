@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:provider/provider.dart';
+import '../../core/auth/auth_controller.dart';
 import '../../core/providers/account_provider.dart';
 import '../../core/services/local_storage_service.dart';
 import '../../screens/auth/login_screen.dart';
@@ -66,11 +68,20 @@ class _MacOsHomeShellState extends State<MacOsHomeShell> {
                 borderRadius: BorderRadius.circular(MacOsTheme.radiusSmall),
               ),
             ),
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(dialogCtx);
-              context.read<AccountProvider>().clearAccounts();
-              context.read<AuthNotifier>().logout();
-              Navigator.of(context).pushAndRemoveUntil(
+              final container = ProviderScope.containerOf(context, listen: false);
+              final accountProvider = context.read<AccountProvider>();
+              final authNotifier = context.read<AuthNotifier>();
+              final navigator = Navigator.of(context);
+              await container.read(authControllerProvider.notifier).signOut(
+                onClearLocalCaches: () async {
+                  accountProvider.clearAccounts();
+                  await authNotifier.logout();
+                },
+              );
+              if (!mounted) return;
+              navigator.pushAndRemoveUntil(
                 MaterialPageRoute(builder: (_) => const LoginScreen()),
                 (route) => false,
               );

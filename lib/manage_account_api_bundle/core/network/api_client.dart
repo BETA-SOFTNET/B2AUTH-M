@@ -85,10 +85,23 @@ class ApiClient {
 
   // ── Token refresh ───────────────────────────────────────────────────────
 
+  static Completer<bool>? _refreshCompleter;
+
   static Future<bool> _tryRefresh() async {
-    final refresh = await TokenService.getRefreshToken();
-    if (refresh == null || refresh.isEmpty) return false;
+    final existing = _refreshCompleter;
+    if (existing != null) {
+      return existing.future;
+    }
+
+    final completer = Completer<bool>();
+    _refreshCompleter = completer;
+
     try {
+      final refresh = await TokenService.getRefreshToken();
+      if (refresh == null || refresh.isEmpty) {
+        completer.complete(false);
+        return false;
+      }
       final r = await _withClient(
         (client) => client
             .post(
@@ -111,11 +124,20 @@ class ApiClient {
             accessToken: newAccess,
             refreshToken: newRefresh,
           );
+          completer.complete(true);
           return true;
         }
       }
-    } catch (_) {}
-    return false;
+      completer.complete(false);
+      return false;
+    } catch (_) {
+      completer.complete(false);
+      return false;
+    } finally {
+      if (identical(_refreshCompleter, completer)) {
+        _refreshCompleter = null;
+      }
+    }
   }
 
   static Uri _buildUri(String path, [Map<String, String>? queryParams]) {

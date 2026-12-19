@@ -77,10 +77,6 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
   DateTime? _dob;
   bool _isProfileMenuOpen = false;
 
-  // Active Sessions & Devices state
-  List<Map<String, String>> _activeSessions = [];
-  bool _isLoadingSessions = false;
-
   // Section 2.2: Storage Quota state
   StorageQuota? _storageQuota;
   bool _isLoadingStorageQuota = false;
@@ -130,23 +126,18 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
       icon: Icons.inventory_2_outlined,
       selectedIcon: Icons.inventory_2_outlined,
     ),
-    _TabItem(
-      title: 'B2Auth',
-      icon: Icons.verified_user_outlined,
-      selectedIcon: Icons.verified_user_outlined,
-    ),
   ];
 
   @override
   void initState() {
     super.initState();
     _selectedTab = widget.initialTab.clamp(0, _tabs.length - 1);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (widget.accountEmail != null && widget.accountEmail!.isNotEmpty) {
-        ref
+        await ref
             .read(accountsProvider.notifier)
             .switchAccount(widget.accountEmail!, ref);
-        _loadAccountData(widget.accountEmail);
+        if (mounted) _loadAccountData(widget.accountEmail);
       } else {
         _loadAccountData();
       }
@@ -206,8 +197,6 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     _loadSubIds(email);
     _loadStorageQuota(email);
     _loadSubscriptionData(email);
-    _loadActiveSessions(email);
-    _loadActivityLogs(email);
     ref.read(settingsProvider.notifier).loadAllSettings();
   }
 
@@ -226,45 +215,6 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     } catch (e) {
       print('[MANAGE_ACCOUNT] loadStorageQuota error: $e');
       if (mounted) setState(() => _isLoadingStorageQuota = false);
-    }
-  }
-
-  /// Active Authenticated Sessions (GET /api/auth/sessions)
-  Future<void> _loadActiveSessions([String? accountEmail]) async {
-    if (!mounted) return;
-    setState(() => _isLoadingSessions = true);
-    try {
-      final sessions = await UserRepository.getSessions(email: accountEmail);
-      if (mounted) {
-        setState(() {
-          _activeSessions = sessions;
-          _isLoadingSessions = false;
-        });
-      }
-    } catch (e) {
-      print('[MANAGE_ACCOUNT] loadActiveSessions error: $e');
-      if (mounted) setState(() => _isLoadingSessions = false);
-    }
-  }
-
-  /// Activity Logs (GET /api/users/activity-logs)
-  List<Map<String, String>> _activityLogs = [];
-  bool _isLoadingActivityLogs = false;
-
-  Future<void> _loadActivityLogs([String? accountEmail]) async {
-    if (!mounted) return;
-    setState(() => _isLoadingActivityLogs = true);
-    try {
-      final logs = await UserRepository.getActivityLogs(accountEmail);
-      if (mounted) {
-        setState(() {
-          _activityLogs = logs;
-          _isLoadingActivityLogs = false;
-        });
-      }
-    } catch (e) {
-      print('[MANAGE_ACCOUNT] loadActivityLogs error: $e');
-      if (mounted) setState(() => _isLoadingActivityLogs = false);
     }
   }
 
@@ -1529,7 +1479,25 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final account = ref.watch(activeAccountProvider);
+    final rawAccount = ref.watch(activeAccountProvider);
+    final requestedEmail = widget.accountEmail?.trim().toLowerCase();
+    final isMismatchedAccount =
+        requestedEmail != null &&
+        requestedEmail.isNotEmpty &&
+        rawAccount.email.trim().toLowerCase() != requestedEmail;
+
+    final account = isMismatchedAccount
+        ? AccountModel(
+            id: requestedEmail,
+            name: requestedEmail.contains('@')
+                ? requestedEmail.split('@').first
+                : requestedEmail,
+            email: widget.accountEmail!.trim(),
+            avatarColor: const Color(0xFF195BAC),
+            isActive: true,
+          )
+        : rawAccount;
+
     final currentEmail = account.email.trim().toLowerCase();
     if (_lastLoadedEmail != currentEmail && currentEmail.isNotEmpty) {
       _lastLoadedEmail = currentEmail;
@@ -2287,8 +2255,6 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
         return _buildTeamAndSubIdsTab(account, isDark, isMobile);
       case 4:
         return _buildAccountStorageTab(account, isDark, isMobile);
-      case 5:
-        return _buildB2AuthTab(account, isDark, isMobile);
       default:
         return _buildHomeTab(account, isDark, isMobile);
     }
@@ -3443,7 +3409,11 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                                                 .settings
                                                 ?.twoFactorEnabled ??
                                             false;
-                                        return Row(
+                                        return Wrap(
+                                          spacing: 8,
+                                          runSpacing: 4,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
                                           children: [
                                             Text(
                                               '2-Step Verification',
@@ -3455,7 +3425,6 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                                                     : const Color(0xFF202124),
                                               ),
                                             ),
-                                            const SizedBox(width: 8),
                                             Container(
                                               padding:
                                                   const EdgeInsets.symmetric(
@@ -5286,326 +5255,6 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                 ),
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: 40),
-      ],
-    );
-  }
-
-  // ═══════════════════════════════════════════════════════════════════════════
-  // 6. B2AUTH TAB
-  // ═══════════════════════════════════════════════════════════════════════════
-  Widget _buildB2AuthTab(AccountModel account, bool isDark, bool isMobile) {
-    final is2Fa =
-        ref.watch(settingsProvider).settings?.twoFactorEnabled ?? false;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildInfoCard(
-          isDark: isDark,
-          title: 'Account & Security',
-          subtitle: 'Security checkup and recommendations for your account.',
-          children: [
-            _SettingRow(
-              isDark: isDark,
-              icon: Icons.security_rounded,
-              label: '2-STEP VERIFICATION',
-              valueWidget: Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  Text(
-                    is2Fa ? 'On' : 'Off',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w400,
-                      color: isDark ? Colors.white : const Color(0xFF202124),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: is2Fa
-                          ? const Color(0xFFE6F4EA)
-                          : (isDark
-                                ? const Color(0xFF3C4043)
-                                : const Color(0xFFF1F3F4)),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      is2Fa ? 'Secured' : 'Recommended',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: is2Fa
-                            ? const Color(0xFF137333)
-                            : const Color(0xFFE37400),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              onTap: () => _open2FAManagement(isDark, is2Fa),
-            ),
-            _SettingRow(
-              isDark: isDark,
-              icon: Icons.key_rounded,
-              label: 'PASSKEYS & SECURITY KEYS',
-              value: '1 passkey registered',
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Passkeys are synchronized with your device security settings.',
-                    ),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              },
-            ),
-            _SettingRow(
-              isDark: isDark,
-              icon: Icons.password_rounded,
-              label: 'PASSWORD',
-              value: 'Change password',
-              onTap: () => _openChangePasswordDialog(isDark),
-              showDivider: false,
-            ),
-          ],
-        ),
-        const SizedBox(height: 24),
-
-        _buildInfoCard(
-          isDark: isDark,
-          title: 'Active Sessions & Devices',
-          subtitle: 'Devices that are currently signed in to your BNX account.',
-          children: [
-            if (_isLoadingSessions)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-              )
-            else if (_activeSessions.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                child: Text(
-                  'No active browser or desktop sessions detected.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? Colors.white60 : const Color(0xFF5F6368),
-                  ),
-                ),
-              )
-            else
-              ..._activeSessions.map((s) {
-                final id = s['id'] ?? '';
-                final title = s['title'] ?? 'Session';
-                final ip = s['ip'] ?? '';
-                final isCurrent = s['currentSession'] == 'true';
-                final rawTime = s['lastActive'] ?? 'Active';
-                String formattedTime = rawTime;
-                if (rawTime != 'Active' && rawTime.isNotEmpty) {
-                  final parsed = DateTime.tryParse(rawTime);
-                  if (parsed != null) {
-                    formattedTime =
-                        '${parsed.year}-${parsed.month.toString().padLeft(2, '0')}-${parsed.day.toString().padLeft(2, '0')} ${parsed.hour.toString().padLeft(2, '0')}:${parsed.minute.toString().padLeft(2, '0')}';
-                  }
-                }
-                return _SettingRow(
-                  isDark: isDark,
-                  icon: Icons.devices_rounded,
-                  label: title,
-                  showChevron: false,
-                  valueWidget: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              ip,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: isDark
-                                    ? Colors.white70
-                                    : const Color(0xFF3C4043),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              isCurrent
-                                  ? 'Current Session • Active Now'
-                                  : formattedTime,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: isCurrent
-                                    ? const Color(0xFF1E8E3E)
-                                    : (isDark
-                                          ? Colors.white38
-                                          : const Color(0xFF80868B)),
-                                fontWeight: isCurrent
-                                    ? FontWeight.w600
-                                    : FontWeight.normal,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (!isCurrent && id.isNotEmpty) ...[
-                        const SizedBox(width: 8),
-                        TextButton(
-                          onPressed: () async {
-                            final ok = await UserRepository.revokeSession(
-                              id,
-                              email: account.email,
-                            );
-                            if (ok) {
-                              _loadActiveSessions(account.email);
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Session revoked successfully.',
-                                    ),
-                                  ),
-                                );
-                              }
-                            }
-                          },
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: const Text(
-                            'Revoke',
-                            style: TextStyle(
-                              color: Colors.redAccent,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  showDivider: s != _activeSessions.last,
-                );
-              }),
-          ],
-        ),
-        const SizedBox(height: 24),
-
-        _buildInfoCard(
-          isDark: isDark,
-          title: 'Security & Login Activity',
-          subtitle:
-              'Recent security events, sign-in attempts, and account updates.',
-          children: [
-            if (_isLoadingActivityLogs)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-              )
-            else if (_activityLogs.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                child: Text(
-                  'No recent security activity logged.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? Colors.white60 : const Color(0xFF5F6368),
-                  ),
-                ),
-              )
-            else
-              ..._activityLogs.take(10).map((log) {
-                final activity = log['activity'] ?? 'Account Event';
-                final ip = log['ip'] ?? '';
-                final details = log['details'] ?? '';
-                final ts = log['timestamp'] ?? '';
-                final isLast = log == _activityLogs.take(10).last;
-
-                String displayTime = ts;
-                if (ts.isNotEmpty) {
-                  final parsed = DateTime.tryParse(ts);
-                  if (parsed != null) {
-                    displayTime =
-                        '${parsed.year}-${parsed.month.toString().padLeft(2, '0')}-${parsed.day.toString().padLeft(2, '0')} ${parsed.hour.toString().padLeft(2, '0')}:${parsed.minute.toString().padLeft(2, '0')}';
-                  }
-                }
-
-                return _SettingRow(
-                  isDark: isDark,
-                  icon: Icons.history_rounded,
-                  label: activity,
-                  showChevron: false,
-                  valueWidget: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (details.isNotEmpty)
-                        Text(
-                          details,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: isDark
-                                ? Colors.white70
-                                : const Color(0xFF3C4043),
-                          ),
-                        ),
-                      const SizedBox(height: 2),
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 2,
-                        children: [
-                          if (ip.isNotEmpty)
-                            Text(
-                              'IP: $ip',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: isDark
-                                    ? Colors.white38
-                                    : const Color(0xFF80868B),
-                              ),
-                            ),
-                          if (displayTime.isNotEmpty)
-                            Text(
-                              displayTime,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: isDark
-                                    ? Colors.white38
-                                    : const Color(0xFF80868B),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  showDivider: !isLast,
-                );
-              }),
           ],
         ),
         const SizedBox(height: 40),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/models/user_account.dart';
 import '../../core/providers/account_provider.dart';
+import '../../screens/auth/login_screen.dart';
 import '../../screens/auth/notifiers/auth_notifier.dart';
 import '../../screens/legal/legal_documents_page.dart';
 import '../../widgets/b2auth_logo.dart';
@@ -335,7 +336,51 @@ class MacOsToolbar extends StatelessWidget {
                       ),
                       const SizedBox(height: 14),
 
-                      // 6. Sign out of all accounts
+                      // 6. Sign out of this account
+                      MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          onTap: () async {
+                            final accountProvider = context.read<AccountProvider>();
+                            final authNotifier = context.read<AuthNotifier>();
+                            final navigator = Navigator.of(context);
+                            Navigator.pop(dialogCtx);
+                            final hasRemaining =
+                                await accountProvider.signOutCurrentAccount(
+                                  authNotifier: authNotifier,
+                                );
+                            if (!hasRemaining) {
+                              navigator.pushAndRemoveUntil(
+                                MaterialPageRoute(
+                                  builder: (_) => const LoginScreen(),
+                                ),
+                                (route) => false,
+                              );
+                            }
+                          },
+                          child: Row(
+                            children: const [
+                              Icon(
+                                Icons.person_remove_outlined,
+                                size: 17,
+                                color: Color(0xFF1E293B),
+                              ),
+                              SizedBox(width: 12),
+                              Text(
+                                'Sign out of this account',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: Color(0xFF1E293B),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // 7. Sign out of all accounts
                       MouseRegion(
                         cursor: SystemMouseCursors.click,
                         child: GestureDetector(

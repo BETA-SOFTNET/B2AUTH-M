@@ -19,12 +19,42 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
   bool _isEditingRecovery = false;
   late TextEditingController _recoveryEmailController;
   late TextEditingController _recoveryPhoneController;
+  String? _lastSyncedAccountKey;
 
   @override
   void initState() {
     super.initState();
     _recoveryEmailController = TextEditingController();
     _recoveryPhoneController = TextEditingController();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncForSelectedAccountIfChanged();
+    });
+  }
+
+  String _resolveAccessToken(UserAccount? user) {
+    if (user == null) return '';
+    return user.token ??
+        LocalStorageService.getAccountToken(user.id) ??
+        LocalStorageService.getString('token_${user.id}') ??
+        LocalStorageService.getString('token_${user.email.toLowerCase()}') ??
+        LocalStorageService.getString('access_token') ??
+        '';
+  }
+
+  void _syncForSelectedAccountIfChanged() {
+    if (!mounted) return;
+    final accountProvider = context.read<AccountProvider>();
+    final user = accountProvider.selectedAccount;
+    if (user == null) return;
+    final nextKey =
+        '${user.id}|${user.email.trim().toLowerCase()}|${user.token ?? ''}';
+    if (nextKey == _lastSyncedAccountKey) return;
+    _lastSyncedAccountKey = nextKey;
+
+    final token = _resolveAccessToken(user);
+    if (token.isNotEmpty) {
+      accountProvider.fetchProfileFromApi(token, targetAccountId: user.id);
+    }
   }
 
   void _syncControllersWithAccount(UserAccount? user) {
@@ -32,17 +62,13 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
     final savedEmail = LocalStorageService.getString('recovery_email_${user.id}');
     final savedPhone = LocalStorageService.getString('recovery_phone_${user.id}');
 
-    final emailVal = (savedEmail != null && savedEmail.isNotEmpty)
-        ? savedEmail
-        : ((user.recoveryEmail != null && user.recoveryEmail!.isNotEmpty)
-            ? user.recoveryEmail!
-            : (user.email.isNotEmpty ? user.email : ''));
+    final emailVal = (user.recoveryEmail != null && user.recoveryEmail!.isNotEmpty)
+        ? user.recoveryEmail!
+        : (savedEmail ?? '');
 
-    final phoneVal = (savedPhone != null && savedPhone.isNotEmpty)
-        ? savedPhone
-        : ((user.phoneNumber != null && user.phoneNumber!.isNotEmpty)
-            ? user.phoneNumber!
-            : '');
+    final phoneVal = (user.phoneNumber != null && user.phoneNumber!.isNotEmpty)
+        ? user.phoneNumber!
+        : (savedPhone ?? '');
 
     if (_recoveryEmailController.text != emailVal) {
       _recoveryEmailController.text = emailVal;
@@ -72,9 +98,31 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
     );
   }
 
-  void _saveRecoveryDetails(UserAccount user) {
+  Future<void> _saveRecoveryDetails(UserAccount user) async {
     final email = _recoveryEmailController.text.trim();
     final phone = _recoveryPhoneController.text.trim();
+
+    final accountProvider = context.read<AccountProvider>();
+    final token = _resolveAccessToken(user);
+
+    setState(() {
+      _isEditingRecovery = false;
+    });
+
+    if (token.isNotEmpty) {
+      final res = await accountProvider.updateRecoveryOptions(
+        token: token,
+        recoveryEmail: email,
+        phoneNumber: phone,
+      );
+      if (!mounted) return;
+      _showFeedback(
+        res['success'] == true
+            ? 'Recovery details updated successfully!'
+            : (res['message']?.toString() ?? 'Failed to update recovery details'),
+      );
+      return;
+    }
 
     if (email.isNotEmpty) {
       LocalStorageService.setString('recovery_email_${user.id}', email);
@@ -82,11 +130,6 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
     if (phone.isNotEmpty) {
       LocalStorageService.setString('recovery_phone_${user.id}', phone);
     }
-
-    setState(() {
-      _isEditingRecovery = false;
-    });
-
     _showFeedback('Recovery details updated successfully!');
   }
 
@@ -94,6 +137,15 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
   Widget build(BuildContext context) {
     final accountProvider = context.watch<AccountProvider>();
     final user = accountProvider.selectedAccount;
+    if (user != null) {
+      final currentKey =
+          '${user.id}|${user.email.trim().toLowerCase()}|${user.token ?? ''}';
+      if (_lastSyncedAccountKey != null && currentKey != _lastSyncedAccountKey) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _syncForSelectedAccountIfChanged();
+        });
+      }
+    }
 
     _syncControllersWithAccount(user);
 
@@ -342,11 +394,13 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
                       : Text(
                           _recoveryEmailController.text.isNotEmpty
                               ? _recoveryEmailController.text
-                              : (user.email.isNotEmpty ? user.email : 'Not set'),
-                          style: const TextStyle(
+                              : 'Not set',
+                          style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w500,
-                            color: MacOsTheme.textPrimary,
+                            color: _recoveryEmailController.text.isNotEmpty
+                                ? MacOsTheme.textPrimary
+                                : MacOsTheme.textTertiary,
                           ),
                         ),
                 ),

@@ -10,6 +10,8 @@ import '../../core/network/token_service.dart';
 import 'settings_provider.dart';
 
 class AccountsNotifier extends StateNotifier<List<AccountModel>> {
+  String? _explicitTargetEmail;
+
   AccountsNotifier()
     : super([
         const AccountModel(
@@ -24,9 +26,10 @@ class AccountsNotifier extends StateNotifier<List<AccountModel>> {
   }
 
   Future<void> loadMailboxes() async {
-    final loggedInEmail = (await TokenService.getUserEmail() ?? '')
-        .trim()
-        .toLowerCase();
+    final loggedInEmail =
+        (_explicitTargetEmail != null && _explicitTargetEmail!.isNotEmpty)
+            ? _explicitTargetEmail!
+            : (await TokenService.getUserEmail() ?? '').trim().toLowerCase();
     final savedRegistry = await TokenService.getSavedAccountsFromRegistry();
     final userProfile = await UserRepository.getProfile(email: loggedInEmail);
 
@@ -254,10 +257,25 @@ class AccountsNotifier extends StateNotifier<List<AccountModel>> {
 
   Future<void> switchAccount(String id, [WidgetRef? ref]) async {
     final cleanId = id.trim().toLowerCase();
+    _explicitTargetEmail = cleanId;
+    if (cleanId.contains('@')) {
+      LocalStorageService.setString('active_email', cleanId);
+    }
     print('[ACCOUNT SWITCH FAST] Switching active account to: $cleanId');
 
     // 1. Instantly update tokens locally
     await TokenService.switchActiveAccountSession(cleanId);
+
+    // Ensure the target account is loaded into state if it was added after
+    // AccountsNotifier was first initialized.
+    final hasTargetBeforeLoad = state.any((acc) {
+      final accEmail = acc.email.trim().toLowerCase();
+      final accId = acc.id.trim().toLowerCase();
+      return accEmail == cleanId || accId == cleanId;
+    });
+    if (!hasTargetBeforeLoad) {
+      await loadMailboxes();
+    }
 
     final cached = await TokenService.getUserSettings(cleanId);
     final targetAvatar = await TokenService.getUserAvatar(cleanId);
@@ -305,6 +323,49 @@ class AccountsNotifier extends StateNotifier<List<AccountModel>> {
       }
       return acc.copyWith(isActive: false);
     }).toList();
+
+    // Fallback: if the target account still wasn't in state, add it directly
+    // from LocalStorageService or the email string so activeAccount never
+    // falls back to an older first account.
+    if (!state.any((acc) => acc.isActive)) {
+      final localMatch = LocalStorageService.getAccounts().where(
+        (a) =>
+            a.email.trim().toLowerCase() == cleanId ||
+            a.id.trim().toLowerCase() == cleanId,
+      );
+      final matched = localMatch.isNotEmpty ? localMatch.first : null;
+      final resolvedEmail = matched?.email ?? (cleanId.contains('@') ? cleanId : '');
+      final resolvedName = (name != null && name.isNotEmpty)
+          ? name
+          : (matched?.displayName.isNotEmpty == true
+              ? matched!.displayName
+              : (resolvedEmail.contains('@')
+                  ? resolvedEmail.split('@').first
+                  : cleanId));
+      if (resolvedEmail.isNotEmpty) {
+        state = [
+          ...state.where((a) => a.id != 'loading'),
+          AccountModel(
+            id: matched?.id ?? resolvedEmail,
+            name: resolvedName,
+            email: resolvedEmail,
+            avatarColor: const Color(0xFF195BAC),
+            avatarUrl: avatarToSet ?? matched?.avatarUrl,
+            isActive: true,
+            phone: phone,
+            recoveryEmail: recEmail,
+            dob: dob,
+            nickname: nick,
+            displayName: disp,
+            gender: gen,
+            homeAddress: home,
+            workAddress: work,
+            occupation: occ,
+            bio: bio,
+          ),
+        ];
+      }
+    }
 
     // 3. Clear state caches and invalidate settings for the new account
     if (ref != null) {

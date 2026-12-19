@@ -146,10 +146,23 @@ class TokenService {
   static Future<void> saveTokens({
     required String accessToken,
     required String refreshToken,
+    String? email,
   }) async {
     cachedAccessToken = accessToken;
     await _safeWrite(key: _kAccess, value: accessToken);
     await _safeWrite(key: _kRefresh, value: refreshToken);
+    try {
+      await LocalStorageService.setString('access_token', accessToken);
+      final rawEmail = email?.trim().isNotEmpty == true
+          ? email!.trim().toLowerCase()
+          : getEmailFromToken(accessToken)?.trim().toLowerCase();
+      if (rawEmail != null && rawEmail.isNotEmpty) {
+        final cleanEmail = rawEmail.contains('@') ? rawEmail : '$rawEmail@bnxmail.com';
+        await LocalStorageService.setString('active_email', cleanEmail);
+        await LocalStorageService.setString('token_$cleanEmail', accessToken);
+        await _safeWrite(key: _kEmail, value: cleanEmail);
+      }
+    } catch (_) {}
   }
 
   static String? getEmailFromToken(String? token) {
@@ -443,12 +456,22 @@ class TokenService {
     return null;
   }
 
-  static Future<void> saveUserInfo({String? email, String? name}) async {
+  static Future<void> saveUserInfo({
+    String? email,
+    String? name,
+    String? accessToken,
+  }) async {
     if (email != null && email.isNotEmpty) {
       final cleanEmail = email.trim().toLowerCase();
       await _safeWrite(key: _kEmail, value: cleanEmail);
-      final token = await getAccessToken();
+      final token = accessToken ??
+          await getAccessToken(cleanEmail) ??
+          _memoryFallback[_kAccess] ??
+          cachedAccessToken;
       if (token != null && token.isNotEmpty) {
+        await LocalStorageService.setString('token_$cleanEmail', token);
+        await LocalStorageService.setString('active_email', cleanEmail);
+        await LocalStorageService.setString('access_token', token);
         await saveAccountToRegistry({
           'id': cleanEmail,
           'email': cleanEmail,

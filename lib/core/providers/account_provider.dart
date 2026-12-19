@@ -87,6 +87,7 @@ class AccountProvider with ChangeNotifier {
       target ??= _selectedAccount;
       if (target == null) return;
 
+      bool identityVerified = false;
       // 1. GET /users/me
       final meRes = await _profileApiService.fetchCurrentUser(accessToken: token);
       if (meRes.success && meRes.data is Map<String, dynamic>) {
@@ -98,6 +99,7 @@ class AccountProvider with ChangeNotifier {
             apiEmail == null ||
             apiEmail.isEmpty ||
             apiEmail == target.email.trim().toLowerCase()) {
+          identityVerified = true;
           final String firstName = data['firstName'] ?? '';
           final String lastName = data['lastName'] ?? '';
           final String fullName = ('$firstName $lastName').trim();
@@ -111,6 +113,15 @@ class AccountProvider with ChangeNotifier {
 
           if (target.email.isEmpty && apiEmail != null && apiEmail.isNotEmpty) {
             target.email = apiEmail;
+          }
+
+          final meRecovery = data['recoveryEmail']?.toString().trim();
+          if (meRecovery != null && meRecovery.isNotEmpty && meRecovery != 'null') {
+            target.recoveryEmail = meRecovery;
+          }
+          final mePhone = (data['phoneNumber'] ?? data['phone'])?.toString().trim();
+          if (mePhone != null && mePhone.isNotEmpty && mePhone != 'null') {
+            target.phoneNumber = mePhone;
           }
 
           String? resolvedPic;
@@ -163,19 +174,30 @@ class AccountProvider with ChangeNotifier {
         }
       }
 
-      // 2. GET /users/recovery
+      // 2. GET /users/recovery (only when /users/me matched the target account)
+      if (!identityVerified) {
+        return;
+      }
       final recRes = await _profileApiService.fetchRecoveryOptions(accessToken: token);
       if (recRes.success && recRes.data is Map<String, dynamic>) {
         final recData = recRes.data as Map<String, dynamic>;
-        final recEmail = recData['recoveryEmail']?.toString();
-        final phone = recData['phoneNumber']?.toString();
-        if (recEmail != null && recEmail.isNotEmpty) {
+        final recEmail = recData['recoveryEmail']?.toString().trim() ?? '';
+        final phone = (recData['phoneNumber'] ?? recData['phone'])?.toString().trim() ?? '';
+
+        if (recEmail.isNotEmpty && recEmail != 'null') {
           target.recoveryEmail = recEmail;
           LocalStorageService.setString('recovery_email_${target.id}', recEmail);
+        } else {
+          target.recoveryEmail = null;
+          LocalStorageService.remove('recovery_email_${target.id}');
         }
-        if (phone != null && phone.isNotEmpty) {
+
+        if (phone.isNotEmpty && phone != 'null') {
           target.phoneNumber = phone;
           LocalStorageService.setString('recovery_phone_${target.id}', phone);
+        } else {
+          target.phoneNumber = null;
+          LocalStorageService.remove('recovery_phone_${target.id}');
         }
       }
 
@@ -309,6 +331,46 @@ class AccountProvider with ChangeNotifier {
     _selectedAccount = null;
     LocalStorageService.clearAllData();
     notifyListeners();
+  }
+
+  /// Signs out only the currently active account.
+  /// Automatically switches to another logged-in account if one exists,
+  /// returning `true`. Returns `false` when no accounts remain.
+  Future<bool> signOutCurrentAccount({dynamic authNotifier}) async {
+    final current = _selectedAccount;
+    if (current == null) {
+      clearAccounts();
+      if (authNotifier != null) {
+        try {
+          await authNotifier.logout();
+        } catch (_) {}
+      }
+      return false;
+    }
+
+    final cleanEmail = current.email.trim().toLowerCase();
+    LocalStorageService.remove('token_${current.id}');
+    LocalStorageService.remove('account_token_${current.id}');
+    if (cleanEmail.isNotEmpty) {
+      LocalStorageService.remove('token_$cleanEmail');
+      await TokenService.removeAccountFromRegistry(cleanEmail);
+    }
+
+    _accounts.removeWhere((a) => a.id == current.id);
+    if (_accounts.isNotEmpty) {
+      switchAccount(_accounts.first.id, authNotifier: authNotifier);
+      return true;
+    }
+
+    _selectedAccount = null;
+    LocalStorageService.clearAllData();
+    if (authNotifier != null) {
+      try {
+        await authNotifier.logout();
+      } catch (_) {}
+    }
+    notifyListeners();
+    return false;
   }
 
   void deleteAccount(String id) {

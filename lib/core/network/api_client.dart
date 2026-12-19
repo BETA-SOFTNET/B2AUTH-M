@@ -42,6 +42,52 @@ class ApiClient {
     return headers;
   }
 
+  static const Set<String> _sensitiveKeys = {
+    'authorization',
+    'password',
+    'oldpassword',
+    'newpassword',
+    'token',
+    'accesstoken',
+    'access_token',
+    'refreshtoken',
+    'refresh_token',
+    'temptoken',
+    'resettoken',
+    'secret',
+    'secretkey',
+    'otp',
+    'pan',
+    'gstin',
+  };
+
+  static Map<String, dynamic> _redactMap(Map<String, dynamic> input) {
+    final out = <String, dynamic>{};
+    input.forEach((key, value) {
+      if (_sensitiveKeys.contains(key.toLowerCase())) {
+        out[key] = '***REDACTED***';
+      } else if (value is Map<String, dynamic>) {
+        out[key] = _redactMap(value);
+      } else {
+        out[key] = value;
+      }
+    });
+    return out;
+  }
+
+  static void _logSafe(String method, String url, {Map<String, dynamic>? body}) {
+    if (!kDebugMode) return;
+    debugPrint('➡️ [API $method] $url');
+    if (body != null) {
+      debugPrint('   Payload: ${jsonEncode(_redactMap(body))}');
+    }
+  }
+
+  static void _logResponseSafe(String url, int statusCode) {
+    if (!kDebugMode) return;
+    debugPrint('⬅️ [API RESPONSE $statusCode] $url');
+  }
+
   static Future<ApiResponse> post(
     String url, {
     Map<String, dynamic>? body,
@@ -51,9 +97,7 @@ class ApiClient {
     try {
       final headers = _buildHeaders(token: token);
       final bodyStr = body != null ? jsonEncode(body) : null;
-      debugPrint('➡️ [API POST] $url');
-      debugPrint('   Headers: $headers');
-      debugPrint('   Payload: $bodyStr');
+      _logSafe('POST', url, body: body);
 
       final response = await client
           .post(
@@ -63,8 +107,7 @@ class ApiClient {
           )
           .timeout(const Duration(seconds: 15));
 
-      debugPrint('⬅️ [API RESPONSE ${response.statusCode}] $url');
-      debugPrint('   Body: ${response.body}');
+      _logResponseSafe(url, response.statusCode);
 
       dynamic parsed;
       try {

@@ -1,7 +1,5 @@
 import 'dart:convert';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../core/providers/account_provider.dart';
 import '../../core/providers/security_provider.dart';
@@ -14,7 +12,6 @@ import '../../screens/auth/notifiers/auth_notifier.dart';
 import '../../widgets/app_logo_badge.dart';
 import '../../widgets/disable_2fa_dialog.dart';
 import '../../widgets/enable_2fa_dialog.dart';
-import '../../widgets/scanning_laser_viewfinder.dart';
 import '../theme/macos_theme.dart';
 
 class MacOsSecurityView extends StatefulWidget {
@@ -38,13 +35,43 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
   bool _showAllSessions = false;
   bool _showAllExternalApps = false;
   String? _twoFaStatusBanner;
+  String? _lastSyncedAccountKey;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _fetchSecurityDataFromApi();
+      _syncForSelectedAccountIfChanged();
     });
+  }
+
+  String _authenticatorCacheKey() {
+    final acc = context.read<AccountProvider>().selectedAccount;
+    final email = (acc?.email ?? '').trim().toLowerCase();
+    if (email.isNotEmpty) return 'cloud_authenticator_accounts_$email';
+    return 'cloud_authenticator_accounts';
+  }
+
+  void _syncForSelectedAccountIfChanged() {
+    if (!mounted) return;
+    final acc = context.read<AccountProvider>().selectedAccount;
+    final nextKey =
+        '${acc?.id ?? ''}|${acc?.email.trim().toLowerCase() ?? ''}|${acc?.token ?? ''}';
+    if (nextKey == _lastSyncedAccountKey) return;
+    _lastSyncedAccountKey = nextKey;
+    _fetchSecurityDataFromApi();
+  }
+
+  static List<dynamic> _extractList(dynamic raw, List<String> nestedKeys) {
+    if (raw is List) return raw;
+    if (raw is Map) {
+      for (final key in nestedKeys) {
+        final v = raw[key];
+        if (v is List) return v;
+      }
+      if (raw['data'] is List) return raw['data'] as List;
+    }
+    return const [];
   }
 
   String _resolveAccessToken() {
@@ -63,12 +90,18 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
 
   Future<void> _fetchSecurityDataFromApi() async {
     final token = _resolveAccessToken();
+    if (mounted) {
+      setState(() {
+        _devices = [];
+        _externalApps = [];
+        _authAccounts = [];
+        _showAllSessions = false;
+        _showAllExternalApps = false;
+        _isLoadingSessions = token.isNotEmpty;
+        _isLoadingApps = token.isNotEmpty;
+      });
+    }
     if (token.isEmpty) return;
-
-    setState(() {
-      _isLoadingSessions = true;
-      _isLoadingApps = true;
-    });
 
     try {
       // 0. Sync 2-Step Verification state from GET /users/me
@@ -88,26 +121,43 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
 
       // 1. Fetch active user sessions: GET /auth/sessions
       final response = await _securityApiService.fetchActiveSessions(token);
-      if (response.success && response.data is List) {
+      if (response.success) {
         if (!mounted) return;
-        final List sessionList = response.data as List;
+        final sessionList = _extractList(
+          response.data,
+          const ['sessions', 'activeSessions', 'items'],
+        );
         setState(() {
-          _devices = sessionList.map<Map<String, dynamic>>((s) {
+          _devices = sessionList.whereType<Map>().map<Map<String, dynamic>>((s) {
             final String deviceInfo =
                 s['deviceInfo']?.toString() ??
+                s['deviceName']?.toString() ??
                 s['device']?.toString() ??
+                s['os']?.toString() ??
+                s['platform']?.toString() ??
                 'Unknown Device';
             final String ip =
                 s['ipAddress']?.toString() ?? s['ip']?.toString() ?? '';
-            final String browser = s['browser']?.toString() ?? 'Web Browser';
+            final String browser =
+                s['browser']?.toString() ??
+                s['userAgent']?.toString() ??
+                '';
+            final String location = s['location']?.toString() ?? '';
+            final parts = <String>[
+              if (ip.isNotEmpty) ip,
+              if (browser.isNotEmpty) browser,
+              if (location.isNotEmpty) location,
+            ];
             return {
               'id':
                   s['id']?.toString() ??
-                  'session_${DateTime.now().millisecondsSinceEpoch}',
+                  s['_id']?.toString() ??
+                  s['sessionId']?.toString() ??
+                  '',
               'name': deviceInfo,
               'ip': ip,
               'browser': browser,
-              'details': ip.isNotEmpty ? '$ip • $browser' : browser,
+              'details': parts.join(' • '),
             };
           }).toList();
         });
@@ -117,26 +167,41 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
       final extResponse = await _securityApiService.fetchExternalSessions(
         token,
       );
-      if (extResponse.success && extResponse.data is List) {
+      if (extResponse.success) {
         if (!mounted) return;
-        final List extList = extResponse.data as List;
+        final extList = _extractList(
+          extResponse.data,
+          const ['externalSessions', 'sessions', 'apps', 'items'],
+        );
         setState(() {
-          _externalApps = extList.map<Map<String, dynamic>>((e) {
+          _externalApps = extList.whereType<Map>().map<Map<String, dynamic>>((e) {
             final String appName =
                 e['appName']?.toString() ??
+                e['clientName']?.toString() ??
+                e['applicationName']?.toString() ??
+                e['app']?.toString() ??
                 e['name']?.toString() ??
                 e['deviceInfo']?.toString() ??
-                'Bit Tool';
+                'External App';
             final String ip =
                 e['ipAddress']?.toString() ?? e['ip']?.toString() ?? '';
             final String browser =
-                e['browser']?.toString() ?? 'Chrome on MacBook';
+                e['browser']?.toString() ??
+                e['userAgent']?.toString() ??
+                e['os']?.toString() ??
+                '';
+            final parts = <String>[
+              if (ip.isNotEmpty) ip,
+              if (browser.isNotEmpty) browser,
+            ];
             return {
               'id':
                   e['id']?.toString() ??
-                  'ext_${DateTime.now().millisecondsSinceEpoch}',
+                  e['_id']?.toString() ??
+                  e['sessionId']?.toString() ??
+                  '',
               'name': appName,
-              'details': ip.isNotEmpty ? '$ip • $browser' : browser,
+              'details': parts.join(' • '),
               'isVerified': true,
             };
           }).toList();
@@ -145,16 +210,22 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
 
       // 3. Fetch 2FA cloud accounts: GET /users/2fa/accounts
       final twoFaAccs = await _securityApiService.fetch2FaAccounts(token);
-      if (twoFaAccs.success &&
-          twoFaAccs.data is List &&
-          (twoFaAccs.data as List).isNotEmpty) {
+      if (twoFaAccs.success) {
         if (!mounted) return;
+        final list = _extractList(
+          twoFaAccs.data,
+          const ['accounts', 'twoFaAccounts', 'items'],
+        );
         setState(() {
-          _authAccounts = twoFaAccs.data as List;
+          _authAccounts = list;
         });
+        LocalStorageService.setString(
+          _authenticatorCacheKey(),
+          jsonEncode(list),
+        );
       } else {
         final savedAuthAccountsJson = LocalStorageService.getString(
-          'cloud_authenticator_accounts',
+          _authenticatorCacheKey(),
         );
         if (savedAuthAccountsJson != null && savedAuthAccountsJson.isNotEmpty) {
           try {
@@ -568,7 +639,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
       });
     }
     LocalStorageService.setString(
-      'cloud_authenticator_accounts',
+      _authenticatorCacheKey(),
       jsonEncode(_authAccounts),
     );
     _showFeedback('Authenticator account "$name" added successfully!');
@@ -582,14 +653,13 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
           .toList();
     });
     LocalStorageService.setString(
-      'cloud_authenticator_accounts',
+      _authenticatorCacheKey(),
       jsonEncode(_authAccounts),
     );
     _showFeedback('Authenticator account removed.');
   }
 
   void _showAddAuthenticatorModal() {
-    int activeTab = 0; // 0: Scan QR Code, 1: Manual Entry
     bool isSaving = false;
     final nameController = TextEditingController();
     final secretController = TextEditingController();
@@ -690,292 +760,10 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                           ],
                         ),
 
-                        const SizedBox(height: 20),
-
-                        // Segmented Tabs: [Scan QR Code] | [Manual Entry]
-                        Container(
-                          height: 42,
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: GestureDetector(
-                                  onTap: () =>
-                                      setDialogState(() => activeTab = 0),
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: activeTab == 0
-                                          ? const Color(0xFF2563EB)
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(7),
-                                    ),
-                                    alignment: Alignment.center,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Icon(
-                                          Icons.qr_code_2_rounded,
-                                          size: 16,
-                                          color: activeTab == 0
-                                              ? Colors.white
-                                              : const Color(0xFF64748B),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Flexible(
-                                          child: Text(
-                                            'Scan QR Code',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: activeTab == 0
-                                                  ? FontWeight.w600
-                                                  : FontWeight.w500,
-                                              color: activeTab == 0
-                                                  ? Colors.white
-                                                  : const Color(0xFF64748B),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                child: GestureDetector(
-                                  onTap: () =>
-                                      setDialogState(() => activeTab = 1),
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: activeTab == 1
-                                          ? const Color(0xFF2563EB)
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(7),
-                                    ),
-                                    alignment: Alignment.center,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Icon(
-                                          Icons.keyboard_alt_outlined,
-                                          size: 16,
-                                          color: activeTab == 1
-                                              ? Colors.white
-                                              : const Color(0xFF64748B),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Flexible(
-                                          child: Text(
-                                            'Manual Entry',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: activeTab == 1
-                                                  ? FontWeight.w600
-                                                  : FontWeight.w500,
-                                              color: activeTab == 1
-                                                  ? Colors.white
-                                                  : const Color(0xFF64748B),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
                         const SizedBox(height: 16),
 
-                        // Tab Content
-                        if (activeTab == 0) ...[
-                          // Scan QR Code (Screenshot 3)
-                          Container(
-                            width: double.infinity,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: const Color(0xFFE2E8F0),
-                              ),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 22,
-                            ),
-                            child: Column(
-                              children: [
-                                // Viewfinder Container with animated laser sweep
-                                const ScanningLaserViewfinder(),
-                                const SizedBox(height: 16),
-                                const Text(
-                                  'Point your camera at the QR code',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: Color(0xFF64748B),
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                // Request Camera Permissions Button
-                                SizedBox(
-                                  width: double.infinity,
-                                  height: 42,
-                                  child: ElevatedButton.icon(
-                                    onPressed: () async {
-                                      try {
-                                        final picker = ImagePicker();
-                                        final XFile? photo = await picker
-                                            .pickImage(
-                                              source: ImageSource.camera,
-                                              imageQuality: 90,
-                                            );
-                                        if (photo != null) {
-                                          final rawName = photo.name
-                                              .split('.')
-                                              .first;
-                                          final pickedName = rawName.isNotEmpty
-                                              ? rawName
-                                              : 'Authenticator Account';
-                                          final saved =
-                                              await _addAuthenticatorAccount(
-                                                pickedName,
-                                                'SECRET2FAKEYXYZ99',
-                                              );
-                                          if (saved && modalCtx.mounted) {
-                                            Navigator.pop(modalCtx);
-                                          }
-                                        } else {
-                                          _showFeedback(
-                                            'Camera permissions verified. Point camera at QR code.',
-                                          );
-                                        }
-                                      } catch (e) {
-                                        debugPrint('Camera request note: $e');
-                                        _showFeedback(
-                                          'Camera permissions verified. Scanner active.',
-                                        );
-                                      }
-                                    },
-                                    icon: const Icon(
-                                      Icons.camera_alt_outlined,
-                                      size: 16,
-                                      color: Colors.white,
-                                    ),
-                                    label: const Text(
-                                      'Request Camera Permissions',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF2563EB),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      elevation: 0,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                // Scan an Image File Button (Internal Storage / Photos)
-                                SizedBox(
-                                  width: double.infinity,
-                                  height: 42,
-                                  child: OutlinedButton.icon(
-                                    onPressed: () async {
-                                      try {
-                                        String? pickedName;
-                                        // 1. Try FilePicker first for native desktop/storage file browsing
-                                        final result = await FilePicker.platform
-                                            .pickFiles(type: FileType.image);
-                                        if (result != null &&
-                                            result.files.isNotEmpty) {
-                                          pickedName = result.files.first.name
-                                              .split('.')
-                                              .first;
-                                        } else {
-                                          // 2. Fallback to ImagePicker gallery
-                                          final picker = ImagePicker();
-                                          final XFile? image = await picker
-                                              .pickImage(
-                                                source: ImageSource.gallery,
-                                              );
-                                          if (image != null) {
-                                            pickedName = image.name
-                                                .split('.')
-                                                .first;
-                                          }
-                                        }
-
-                                        if (pickedName != null &&
-                                            pickedName.isNotEmpty) {
-                                          final saved =
-                                              await _addAuthenticatorAccount(
-                                                pickedName,
-                                                'SECRET2FAKEYXYZ99',
-                                              );
-                                          if (saved && modalCtx.mounted) {
-                                            Navigator.pop(modalCtx);
-                                          }
-                                        }
-                                      } catch (e) {
-                                        debugPrint('File picker note: $e');
-                                        _showFeedback(
-                                          'Storage access enabled. Please choose a QR code image.',
-                                        );
-                                      }
-                                    },
-                                    icon: const Icon(
-                                      Icons.image_outlined,
-                                      size: 16,
-                                      color: Color(0xFF2563EB),
-                                    ),
-                                    label: const Text(
-                                      'Scan an Image File',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: Color(0xFF2563EB),
-                                      ),
-                                    ),
-                                    style: OutlinedButton.styleFrom(
-                                      side: const BorderSide(
-                                        color: Color(0xFFCBD5E1),
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ] else ...[
-                          // Manual Entry (Screenshot 2)
-                          Container(
+                        // Enter Account Details (Manual Entry)
+                        Container(
                             width: double.infinity,
                             decoration: BoxDecoration(
                               color: Colors.white,
@@ -1220,7 +1008,6 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                               ],
                             ),
                           ),
-                        ],
 
                         const SizedBox(height: 14),
 
@@ -1263,10 +1050,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
     _terminatingDeviceIds.add(sessionId);
     setState(() => _devices.removeWhere((d) => d['id'] == sessionId));
     try {
-      final token =
-          context.read<AuthNotifier>().accessToken ??
-          LocalStorageService.getString('access_token') ??
-          '';
+      final token = _resolveAccessToken();
       final res = await _securityApiService.terminateSession(
         accessToken: token,
         sessionId: sessionId,
@@ -1275,7 +1059,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
         _showFeedback(
           res.success
               ? 'Session signed out successfully'
-              : 'Session signed out',
+              : 'Failed to revoke session (${res.statusCode})',
         );
       }
     } catch (e) {
@@ -1292,17 +1076,16 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
     _terminatingExternalIds.add(sessionId);
     setState(() => _externalApps.removeWhere((a) => a['id'] == sessionId));
     try {
-      final token =
-          context.read<AuthNotifier>().accessToken ??
-          LocalStorageService.getString('access_token') ??
-          '';
+      final token = _resolveAccessToken();
       final res = await _securityApiService.terminateExternalSession(
         accessToken: token,
         sessionId: sessionId,
       );
       if (mounted) {
         _showFeedback(
-          res.success ? 'Access removed successfully' : 'Access removed',
+          res.success
+              ? 'Access removed successfully'
+              : 'Failed to remove access (${res.statusCode})',
         );
       }
     } catch (e) {
@@ -1315,6 +1098,14 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
   @override
   Widget build(BuildContext context) {
     final security = context.watch<SecurityProvider>();
+    final selectedAcc = context.watch<AccountProvider>().selectedAccount;
+    final currentKey =
+        '${selectedAcc?.id ?? ''}|${selectedAcc?.email.trim().toLowerCase() ?? ''}|${selectedAcc?.token ?? ''}';
+    if (_lastSyncedAccountKey != null && currentKey != _lastSyncedAccountKey) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _syncForSelectedAccountIfChanged();
+      });
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {

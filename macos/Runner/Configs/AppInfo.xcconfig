@@ -8,7 +8,7 @@
 PRODUCT_NAME = b2auth
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.b2auth.com
+PRODUCT_BUNDLE_IDENTIFIER = com.b2.auth
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.b2auth.com. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 com.b2.auth. All rights reserved.

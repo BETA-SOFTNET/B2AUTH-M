@@ -1,8 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:file_picker/file_picker.dart';
-import 'package:image_picker/image_picker.dart';
-import 'scanning_laser_viewfinder.dart';
 
 class AddAuthenticatorModal extends StatefulWidget {
   final FutureOr<dynamic> Function(String name, String secret) onAccountAdded;
@@ -35,7 +32,6 @@ class AddAuthenticatorModal extends StatefulWidget {
 }
 
 class _AddAuthenticatorModalState extends State<AddAuthenticatorModal> {
-  int _activeTab = 0; // 0 = Scan QR Code, 1 = Manual Entry
   bool _isSaving = false;
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _secretController = TextEditingController();
@@ -49,65 +45,6 @@ class _AddAuthenticatorModalState extends State<AddAuthenticatorModal> {
 
   void _notify(String message) {
     widget.onFeedback?.call(message);
-  }
-
-  Future<void> _handleCameraScan() async {
-    try {
-      final picker = ImagePicker();
-      final XFile? photo = await picker.pickImage(
-        source: ImageSource.camera,
-        imageQuality: 90,
-      );
-      if (!mounted) return;
-      if (photo != null) {
-        final rawName = photo.name.split('.').first;
-        final pickedName = rawName.isNotEmpty ? rawName : 'Authenticator Account';
-        final result = await Future.sync(
-          () => widget.onAccountAdded(pickedName, 'SECRET2FAKEYXYZ99'),
-        );
-        if (result != false && mounted) {
-          Navigator.pop(context);
-        }
-      } else {
-        _notify('Camera permissions verified. Point camera at QR code.');
-      }
-    } catch (e) {
-      debugPrint('Camera request note: $e');
-      if (mounted) {
-        _notify('Camera permissions verified. Scanner active.');
-      }
-    }
-  }
-
-  Future<void> _handleImageFileScan() async {
-    try {
-      String? pickedName;
-      final result = await FilePicker.platform.pickFiles(type: FileType.image);
-      if (result != null && result.files.isNotEmpty) {
-        pickedName = result.files.first.name.split('.').first;
-      } else {
-        final picker = ImagePicker();
-        final XFile? image = await picker.pickImage(source: ImageSource.gallery);
-        if (image != null) {
-          pickedName = image.name.split('.').first;
-        }
-      }
-
-      if (!mounted) return;
-      if (pickedName != null && pickedName.isNotEmpty) {
-        final result = await Future.sync(
-          () => widget.onAccountAdded(pickedName!, 'SECRET2FAKEYXYZ99'),
-        );
-        if (result != false && mounted) {
-          Navigator.pop(context);
-        }
-      }
-    } catch (e) {
-      debugPrint('File picker note: $e');
-      if (mounted) {
-        _notify('Storage access enabled. Please choose a QR code image.');
-      }
-    }
   }
 
   Future<void> _handleSaveManualEntry() async {
@@ -203,111 +140,15 @@ class _AddAuthenticatorModalState extends State<AddAuthenticatorModal> {
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
-
-              // Segmented Tabs Bar
-              Container(
-                height: 42,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                padding: const EdgeInsets.all(3),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _buildTabButton(
-                        index: 0,
-                        title: 'Scan QR Code',
-                        icon: Icons.qr_code_scanner_rounded,
-                      ),
-                    ),
-                    Expanded(
-                      child: _buildTabButton(
-                        index: 1,
-                        title: 'Manual Entry',
-                        icon: Icons.keyboard_outlined,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
               const SizedBox(height: 16),
 
-              // Tab Content
-              if (_activeTab == 0) ...[
-                // Tab 0: Scan QR Code View
-                Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-                  child: Column(
-                    children: [
-                      // Viewfinder with animated laser sweep
-                      const ScanningLaserViewfinder(height: 145),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'Point your camera at the QR code',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
-                          color: Color(0xFF64748B),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Request Camera Permissions Button
-                      SizedBox(
-                        width: double.infinity,
-                        height: 42,
-                        child: ElevatedButton.icon(
-                          onPressed: _handleCameraScan,
-                          icon: const Icon(Icons.camera_alt_outlined, size: 16, color: Colors.white),
-                          label: const Text(
-                            'Request Camera Permissions',
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF2563EB),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            elevation: 0,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-
-                      // Scan an Image File Button
-                      SizedBox(
-                        width: double.infinity,
-                        height: 42,
-                        child: OutlinedButton.icon(
-                          onPressed: _handleImageFileScan,
-                          icon: const Icon(Icons.image_outlined, size: 16, color: Color(0xFF2563EB)),
-                          label: const Text(
-                            'Scan an Image File',
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Color(0xFFCBD5E1)),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ] else ...[
-                // Tab 1: Manual Entry View
-                Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+              // Enter Account Details (Manual Entry)
+              Container(
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
                   child: Column(
@@ -473,7 +314,6 @@ class _AddAuthenticatorModalState extends State<AddAuthenticatorModal> {
                     ],
                   ),
                 ),
-              ],
               const SizedBox(height: 16),
 
               // Cancel Button
@@ -497,51 +337,6 @@ class _AddAuthenticatorModalState extends State<AddAuthenticatorModal> {
                       color: Color(0xFF64748B),
                     ),
                   ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTabButton({
-    required int index,
-    required String title,
-    required IconData icon,
-  }) {
-    final isSelected = _activeTab == index;
-    return InkWell(
-      onTap: () => setState(() => _activeTab = index),
-      borderRadius: BorderRadius.circular(8),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 15,
-                color: isSelected ? Colors.white : const Color(0xFF64748B),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                title,
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                  color: isSelected ? Colors.white : const Color(0xFF64748B),
                 ),
               ),
             ],

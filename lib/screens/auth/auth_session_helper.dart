@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:provider/provider.dart' as prov;
 import 'package:uuid/uuid.dart';
+import '../../core/auth/auth_controller.dart';
 import '../../core/models/user_account.dart';
 import '../../core/providers/account_provider.dart';
 import '../../core/services/local_storage_service.dart';
 import '../../manage_account_api_bundle/core/network/token_service.dart';
+import '../../manage_account_api_bundle/data/providers/account_provider.dart'
+    as manage_acc;
 import '../../manage_account_api_bundle/models/user_model.dart';
 import 'notifiers/auth_notifier.dart';
 
@@ -25,11 +29,13 @@ Future<void> syncAuthenticatedAccountToApp(
   );
   final authNotifier = prov.Provider.of<AuthNotifier>(context, listen: false);
 
-  final accessToken =
-      (await TokenService.getAccessToken()) ?? fallbackAccessToken ?? '';
   final cleanEmail = email.trim().toLowerCase();
   final normalizedEmail =
       cleanEmail.contains('@') ? cleanEmail : '$cleanEmail@bnxmail.com';
+  final accessToken =
+      (await TokenService.getAccessToken(normalizedEmail)) ??
+      fallbackAccessToken ??
+      '';
   final storedSettings =
       (await TokenService.getUserSettings(normalizedEmail)) ??
       <String, dynamic>{};
@@ -157,6 +163,26 @@ Future<void> syncAuthenticatedAccountToApp(
       );
 
   if (accessToken.isNotEmpty) {
+    final syncedAccount = existingAccount;
+    LocalStorageService.setString('active_email', syncedAccount.email.trim().toLowerCase());
+    LocalStorageService.setString('access_token', accessToken);
+    unawaited(() async {
+      final refreshToken = await TokenService.getRefreshToken();
+      await TokenService.saveTokens(
+        accessToken: accessToken,
+        refreshToken: refreshToken ?? '',
+      );
+      await ref
+          .read(manage_acc.accountsProvider.notifier)
+          .switchAccount(syncedAccount.email, ref);
+      await ref.read(authControllerProvider.notifier).recordAuthenticatedSession(
+        accessToken: accessToken,
+        refreshToken: refreshToken,
+        userId: syncedAccount.id,
+        email: syncedAccount.email,
+        activeTenantId: syncedAccount.isBusiness ? 'BUSINESS' : 'PERSONAL',
+      );
+    }());
     accountProvider.fetchProfileFromApi(
       accessToken,
       targetAccountId: existingAccount.id,

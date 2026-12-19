@@ -2,7 +2,9 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:provider/provider.dart';
+import '../core/auth/auth_controller.dart';
 import '../core/utils/platform_utils.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_text_styles.dart';
@@ -33,13 +35,39 @@ class ProfileOverlay extends StatelessWidget {
 
 
 
-  void _performSignOut(BuildContext context) {
-    context.read<AccountProvider>().clearAccounts();
-    context.read<AuthNotifier>().logout();
-    Navigator.of(context).pushAndRemoveUntil(
+  Future<void> _performSignOut(BuildContext context) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final accountProvider = context.read<AccountProvider>();
+    final authNotifier = context.read<AuthNotifier>();
+    final navigator = Navigator.of(context);
+    await container.read(authControllerProvider.notifier).signOut(
+      onClearLocalCaches: () async {
+        accountProvider.clearAccounts();
+        await authNotifier.logout();
+      },
+    );
+    navigator.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (route) => false,
     );
+  }
+
+  Future<void> _performSignOutCurrent(BuildContext context) async {
+    final accountProvider = context.read<AccountProvider>();
+    final authNotifier = context.read<AuthNotifier>();
+    final navigator = Navigator.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+
+    final hasRemaining = await accountProvider.signOutCurrentAccount(
+      authNotifier: authNotifier,
+    );
+    if (!hasRemaining) {
+      await container.read(authControllerProvider.notifier).signOut();
+      navigator.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (route) => false,
+      );
+    }
   }
 
   @override
@@ -239,7 +267,26 @@ class ProfileOverlay extends StatelessWidget {
                 ),
               ),
 
-              // Sign out option
+              // Sign out of this account
+              InkWell(
+                onTap: () {
+                  Navigator.pop(context);
+                  _performSignOutCurrent(context);
+                },
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.person_remove_outlined, size: 20, color: AppColors.textPrimary),
+                      const SizedBox(width: 12),
+                      Text('Sign out of this account', style: AppTextStyles.body.copyWith(fontWeight: FontWeight.w500)),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Sign out of all accounts option
               InkWell(
                 onTap: () {
                   Navigator.pop(context);

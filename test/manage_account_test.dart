@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:b2auth/core/models/user_account.dart';
+import 'package:b2auth/core/providers/account_provider.dart';
 import 'package:b2auth/core/services/local_storage_service.dart';
 import 'package:b2auth/manage_account_api_bundle/core/network/token_service.dart';
 import 'package:b2auth/manage_account_api_bundle/screens/manage_account_screen.dart';
@@ -42,6 +44,134 @@ void main() {
     expect(find.text('Personal info'), findsWidgets);
     // Verify presence of Account storage tab
     expect(find.text('Account storage'), findsWidgets);
+    // Verify B2Auth tab is removed
+    expect(find.text('B2Auth'), findsNothing);
+  });
+
+  testWidgets('ManageAccountScreen mobile 360x780 renders Signing in to BNX without overflow and omits B2Auth tab', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: ManageAccountScreen(initialTab: 0),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('B2Auth'), findsNothing);
+    await tester.ensureVisible(find.text('Protect your account'));
+    await tester.tap(find.text('Protect your account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Signing in to BNX'), findsOneWidget);
+    await tester.ensureVisible(find.text('2-Step Verification'));
+    await tester.pumpAndSettle();
+    expect(find.text('2-Step Verification'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('AccountProvider.signOutCurrentAccount switches to next account or clears when last', () async {
+    final provider = AccountProvider();
+    final acc1 = UserAccount(
+      id: 'id-1',
+      name: 'Ravi Kumar',
+      displayName: 'Ravi Kumar',
+      username: 'ravinew2004',
+      email: 'ravinew2004@bnxmail.com',
+      avatarLetter: 'R',
+      createdAt: DateTime.now(),
+      lastUsed: DateTime.now(),
+      type: AccountType.personal,
+      token: 'tok-1',
+    );
+    final acc2 = UserAccount(
+      id: 'id-2',
+      name: 'Ram Krish',
+      displayName: 'Ram Krish',
+      username: 'ramkrish025',
+      email: 'ramkrish025@bnxmail.com',
+      avatarLetter: 'R',
+      createdAt: DateTime.now(),
+      lastUsed: DateTime.now(),
+      type: AccountType.personal,
+      token: 'tok-2',
+    );
+    provider.addAccount(acc1);
+    provider.addAccount(acc2);
+    provider.switchAccount(acc2.id);
+    expect(provider.selectedAccount?.email, 'ramkrish025@bnxmail.com');
+
+    // Sign out of current (ramkrish025) -> automatically switches to ravinew2004
+    final hasRemaining = await provider.signOutCurrentAccount();
+    expect(hasRemaining, isTrue);
+    expect(provider.selectedAccount?.email, 'ravinew2004@bnxmail.com');
+
+    // Sign out of last account -> returns false and clears accounts
+    final hasMore = await provider.signOutCurrentAccount();
+    expect(hasMore, isFalse);
+    expect(provider.selectedAccount, isNull);
+    expect(provider.accounts, isEmpty);
+  });
+
+  testWidgets('ManageAccountScreen shows requested accountEmail instead of older first account', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await LocalStorageService.saveAccounts([
+      UserAccount(
+        id: 'id-1',
+        name: 'Ravi Kumar',
+        displayName: 'Ravi Kumar',
+        username: 'ravinew2004',
+        email: 'ravinew2004@bnxmail.com',
+        avatarLetter: 'R',
+        createdAt: DateTime.now(),
+        lastUsed: DateTime.now(),
+        type: AccountType.personal,
+      ),
+      UserAccount(
+        id: 'id-2',
+        name: 'Ram Krish',
+        displayName: 'Ram Krish',
+        username: 'ramkrish025',
+        email: 'ramkrish025@bnxmail.com',
+        avatarLetter: 'R',
+        createdAt: DateTime.now(),
+        lastUsed: DateTime.now(),
+        type: AccountType.personal,
+      ),
+    ]);
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: ManageAccountScreen(
+            initialTab: 0,
+            accountEmail: 'ramkrish025@bnxmail.com',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('ramkrish025@bnxmail.com'), findsWidgets);
+    expect(find.textContaining('Welcome, Ram'), findsOneWidget);
   });
 
   test('Multi-Account Avatar isolation: avatar does not bleed across accounts', () async {
