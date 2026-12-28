@@ -211,11 +211,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('Create Password'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).at(0), 'StrongPass123');
-    await tester.enterText(find.byType(TextField).at(1), 'StrongPass123');
+    expect(find.text('Secure your account'), findsOneWidget);
+    expect(find.text('Password strength'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(0), 'StrongPass!1');
+    await tester.enterText(find.byType(TextField).at(1), 'StrongPass!1');
     await tester.pump();
-    await tester.tap(find.text('Create Account').last);
+    expect(find.text('Strong'), findsOneWidget);
+    await tester.tap(find.text('Complete Setup'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -277,5 +279,161 @@ void main() {
     expect(find.text('Welcome to Bnx Mail for Business'), findsNothing);
     expect(find.text('Step 1: Business Profile'), findsNothing);
     expect(find.text('Admin'), findsOneWidget);
+  });
+
+  test('DobSlashInputFormatter handles single-digit day/month and digit-only auto-formatting', () {
+    final formatter = DobSlashInputFormatter();
+    const empty = TextEditingValue.empty;
+
+    expect(
+      formatter.formatEditUpdate(empty, const TextEditingValue(text: '5-4-1996')).text,
+      '5-4-1996',
+    );
+    expect(
+      formatter.formatEditUpdate(empty, const TextEditingValue(text: '5/4/1996')).text,
+      '5/4/1996',
+    );
+    expect(
+      formatter.formatEditUpdate(empty, const TextEditingValue(text: '11041996')).text,
+      '11-04-1996',
+    );
+    expect(
+      formatter.formatEditUpdate(empty, const TextEditingValue(text: '12-3266262')).text,
+      '12-32-6626',
+    );
+    final yearTyping = formatter.formatEditUpdate(
+      const TextEditingValue(
+        text: '14-10',
+        selection: TextSelection.collapsed(offset: 5),
+      ),
+      const TextEditingValue(
+        text: '14-102',
+        selection: TextSelection.collapsed(offset: 6),
+      ),
+    );
+    expect(yearTyping.text, '14-10-2');
+    expect(yearTyping.selection.baseOffset, 7);
+  });
+
+  testWidgets('Personal Details accepts single-char Last Name and single-digit DOB, and OTP supports autofill', (
+    WidgetTester tester,
+  ) async {
+    ApiClient.debugClientFactory = () => MockClient((request) async {
+      if (request.url.path.contains('/auth/username-suggestions')) {
+        return http.Response(
+          jsonEncode({'success': true, 'data': ['monicag123']}),
+          200,
+        );
+      }
+      return http.Response(jsonEncode({'success': true, 'data': {}}), 200);
+    });
+
+    await tester.pumpWidget(wrapWithProviders(const RegisterAccountTypeScreen()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('For myself'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).at(0), 'Monica');
+    await tester.enterText(find.byType(TextField).at(1), 'G');
+    await tester.enterText(find.byType(TextField).at(2), '5-4-1996');
+    await tester.pump();
+
+    await tester.tap(find.text('Next Step'));
+    for (int i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    expect(find.text('Last Name must be at least 2 characters'), findsNothing);
+    expect(find.text('Please enter date in dd/mm/yyyy format'), findsNothing);
+    expect(find.text('Choose your email address'), findsOneWidget);
+
+    await tester.tap(find.text('Next Step'));
+    await tester.pumpAndSettle();
+
+    // Mobile verification step: India +91 is hardcoded with no country dropdown
+    expect(find.text('Mobile Verification'), findsOneWidget);
+    expect(find.text('+91'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_drop_down), findsNothing);
+    await tester.enterText(find.byType(TextField).first, '9566393028');
+    await tester.pump();
+    await tester.tap(find.text('Send OTP'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    final otpField = tester.widget<TextField>(find.byType(TextField).first);
+    expect(otpField.autofillHints, contains(AutofillHints.oneTimeCode));
+
+    // Pasting spaced OTP "507 901" must sanitize to "507901"
+    await tester.enterText(find.byType(TextField).first, '507 901');
+    await tester.pump();
+    expect(otpField.controller?.text, '507901');
+  });
+
+  testWidgets('Normal (secondary) Business registration skips BusinessOnboardingScreen and routes to LoginScreen', (
+    WidgetTester tester,
+  ) async {
+    ApiClient.debugClientFactory = () => MockClient((request) async {
+      final path = request.url.path;
+      if (path.endsWith('/auth/username-suggestions')) {
+        return http.Response(
+          jsonEncode({'success': true, 'data': ['bizteam123']}),
+          200,
+        );
+      }
+      if (path.endsWith('/auth/register')) {
+        return http.Response(
+          jsonEncode({'success': true, 'data': {'tempToken': 'temp_biz_tok'}}),
+          200,
+        );
+      }
+      if (path.endsWith('/emails/create')) {
+        return http.Response(
+          jsonEncode({'success': true, 'data': {'email': 'bizteam123@bnxmail.com'}}),
+          200,
+        );
+      }
+      return http.Response(jsonEncode({'success': true, 'data': {}}), 200);
+    });
+
+    await tester.pumpWidget(wrapWithProviders(const RegisterAccountTypeScreen()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('For business'));
+    await tester.pumpAndSettle();
+
+    // Secondary (normal business) is selected by default
+    await tester.enterText(find.byType(TextField).at(0), 'Acme');
+    await tester.enterText(find.byType(TextField).at(1), 'Corp');
+    await tester.enterText(find.byType(TextField).at(2), 'Acme Systems');
+    await tester.pump();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Next Step'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, '9876543210');
+    await tester.tap(find.text('Send OTP'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.enterText(find.byType(TextField).first, '123456');
+    await tester.tap(find.text('Verify OTP'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.enterText(find.byType(TextField).at(0), 'StrongPass!1');
+    await tester.enterText(find.byType(TextField).at(1), 'StrongPass!1');
+    await tester.pump();
+    await tester.ensureVisible(find.text('Complete Setup'));
+    await tester.pump();
+    await tester.tap(find.text('Complete Setup'));
+    for (int i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    expect(find.text('Welcome to Bnx Mail for Business'), findsNothing);
+    expect(find.text('Sign In'), findsOneWidget);
   });
 }

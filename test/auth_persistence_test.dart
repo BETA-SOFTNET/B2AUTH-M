@@ -113,8 +113,9 @@ class _FakeSecureStorage extends FlutterSecureStorage {
 }
 
 void main() {
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    await LocalStorageService.clearAllData();
   });
 
   test('Cold start with valid access & refresh token restores authenticated state optimistically', () async {
@@ -355,6 +356,9 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
+        overrides: [
+          tokenStorageProvider.overrideWithValue(MemoryTokenStorage()),
+        ],
         child: MultiProvider(
           providers: [
             ChangeNotifierProvider(create: (_) => AccountProvider()),
@@ -368,6 +372,8 @@ void main() {
 
     // Complete the 2.2s splash animation + connectivity check
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump();
 
     expect(find.text('Connect to internet'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
@@ -520,5 +526,66 @@ void main() {
     expect(find.text('+919999988888'), findsOneWidget);
     expect(find.text('+916374943436'), findsNothing);
     expect(find.text('ravi.alt@example.com'), findsNothing);
+  });
+
+  test('ensureCleanInstallState preserves Keychain tokens on normal app updates', () async {
+    final fakeSecure = _FakeSecureStorage();
+    fakeSecure.store['b2auth_access_token'] = 'existing_access';
+    fakeSecure.store['b2auth_refresh_token'] = 'existing_refresh';
+
+    // Simulate an app update where firstLaunchFlag was not yet set,
+    // but SharedPreferences already has an active_email from the prior version.
+    SharedPreferences.setMockInitialValues({'active_email': 'user@bnxmail.com'});
+    final storage = SecureTokenStorage(
+      secureStorage: fakeSecure,
+      prefsFactory: SharedPreferences.getInstance,
+    );
+
+    await storage.ensureCleanInstallState();
+    final session = await storage.readSession();
+    expect(session.hasAccessToken, isTrue);
+    expect(session.hasRefreshToken, isTrue);
+  });
+
+  test('Core ApiClient 5 concurrent 401s trigger exactly ONE single-flight refresh and retry all 5', () async {
+    int refreshCalls = 0;
+    int successCalls = 0;
+
+    core_api.ApiClient.debugClientFactory = () => MockClient((request) async {
+      final auth = request.headers['Authorization'];
+      if (auth == 'Bearer expired_tok') {
+        return http.Response(jsonEncode({'message': 'Expired'}), 401);
+      }
+      if (auth == 'Bearer refreshed_tok') {
+        successCalls++;
+        return http.Response(jsonEncode({'success': true, 'data': []}), 200);
+      }
+      return http.Response(jsonEncode({'message': 'Unauthorized'}), 401);
+    });
+
+    core_api.ApiClient.onTokenRefresh = () async {
+      refreshCalls++;
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+      return 'refreshed_tok';
+    };
+
+    addTearDown(() {
+      core_api.ApiClient.debugClientFactory = null;
+      core_api.ApiClient.onTokenRefresh = null;
+    });
+
+    final results = await Future.wait(
+      List.generate(
+        5,
+        (i) => core_api.ApiClient.get(
+          'https://api.bnxmail.com/api/users/me',
+          token: 'expired_tok',
+        ),
+      ),
+    );
+
+    expect(refreshCalls, 1);
+    expect(successCalls, 5);
+    expect(results.every((r) => r.success && r.statusCode == 200), isTrue);
   });
 }

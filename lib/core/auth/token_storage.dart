@@ -125,9 +125,17 @@ class SecureTokenStorage implements TokenStorage {
       final prefs = await _prefsFactory();
       final hasLaunched = prefs.getBool(_StorageKeys.firstLaunchFlag) ?? false;
       if (!hasLaunched) {
-        // iOS/macOS Keychain survives app uninstall; wipe stale tokens once.
-        await clearSession();
-        await _safeDelete(_StorageKeys.pendingRevocation);
+        // Only treat as a fresh install if no prior app session exists in
+        // SharedPreferences; normal app updates keep existing Keychain tokens.
+        final hasExistingPrefsSession =
+            (prefs.getStringList('user_accounts')?.isNotEmpty ?? false) ||
+            (prefs.getString('active_email')?.isNotEmpty ?? false) ||
+            (prefs.getString('access_token')?.isNotEmpty ?? false);
+        if (!hasExistingPrefsSession) {
+          // iOS/macOS Keychain survives app uninstall; wipe stale tokens once.
+          await clearSession();
+          await _safeDelete(_StorageKeys.pendingRevocation);
+        }
         await prefs.setBool(_StorageKeys.firstLaunchFlag, true);
       }
     } catch (e) {
@@ -153,6 +161,7 @@ class SecureTokenStorage implements TokenStorage {
 
   @override
   Future<void> saveSession(StoredSession session) async {
+    final cleanEmail = session.email?.trim().toLowerCase();
     await Future.wait([
       _writeOrDelete(_StorageKeys.accessToken, session.accessToken),
       _writeOrDelete(_StorageKeys.refreshToken, session.refreshToken),
@@ -163,6 +172,10 @@ class SecureTokenStorage implements TokenStorage {
       _writeOrDelete(_StorageKeys.userId, session.userId),
       _writeOrDelete(_StorageKeys.email, session.email),
       _writeOrDelete(_StorageKeys.tenantId, session.activeTenantId),
+      if (cleanEmail != null && cleanEmail.isNotEmpty)
+        _writeOrDelete('b2auth_acct_refresh_$cleanEmail', session.refreshToken),
+      if (cleanEmail != null && cleanEmail.isNotEmpty)
+        _writeOrDelete('b2auth_acct_access_$cleanEmail', session.accessToken),
       if (session.deviceId != null)
         _safeWrite(_StorageKeys.deviceId, session.deviceId!),
     ]);
@@ -174,6 +187,7 @@ class SecureTokenStorage implements TokenStorage {
     required String refreshToken,
     required DateTime? accessTokenExpiresAt,
   }) async {
+    final activeEmail = (await _safeRead(_StorageKeys.email))?.trim().toLowerCase();
     await Future.wait([
       _safeWrite(_StorageKeys.accessToken, accessToken),
       _safeWrite(_StorageKeys.refreshToken, refreshToken),
@@ -181,6 +195,10 @@ class SecureTokenStorage implements TokenStorage {
         _StorageKeys.expiresAt,
         accessTokenExpiresAt?.toUtc().toIso8601String(),
       ),
+      if (activeEmail != null && activeEmail.isNotEmpty)
+        _safeWrite('b2auth_acct_access_$activeEmail', accessToken),
+      if (activeEmail != null && activeEmail.isNotEmpty)
+        _safeWrite('b2auth_acct_refresh_$activeEmail', refreshToken),
     ]);
   }
 

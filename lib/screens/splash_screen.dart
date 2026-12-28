@@ -85,6 +85,16 @@ class _SplashScreenState extends State<SplashScreen>
       final isOnline = await connectivityFuture;
       if (!mounted) return;
 
+      final authState = await bootstrapFuture;
+      if (!mounted) return;
+      _lastAuthState = authState;
+
+      // Stay signed in when offline if a persisted/degraded session exists.
+      if (authState != null && authState.isSignedIn) {
+        _navigateFromBootstrap(authState);
+        return;
+      }
+
       if (!isOnline) {
         setState(() {
           _isOfflineBlocked = true;
@@ -93,9 +103,6 @@ class _SplashScreenState extends State<SplashScreen>
         return;
       }
 
-      final authState = await bootstrapFuture;
-      if (!mounted) return;
-      _lastAuthState = authState;
       _navigateFromBootstrap(authState);
     });
   }

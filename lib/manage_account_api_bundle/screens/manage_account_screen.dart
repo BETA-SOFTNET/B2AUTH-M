@@ -121,11 +121,6 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
       icon: Icons.people_outline_rounded,
       selectedIcon: Icons.people_outline_rounded,
     ),
-    _TabItem(
-      title: 'Account storage',
-      icon: Icons.inventory_2_outlined,
-      selectedIcon: Icons.inventory_2_outlined,
-    ),
   ];
 
   @override
@@ -610,18 +605,22 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                               size: 24,
                             ),
                             const SizedBox(width: 10),
-                            Text(
-                              'Set Up 2-Step Verification',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: isDark
-                                    ? Colors.white
-                                    : const Color(0xFF202124),
+                            Expanded(
+                              child: Text(
+                                'Set Up 2-Step Verification',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF202124),
+                                ),
                               ),
                             ),
-                            const Spacer(),
+                            const SizedBox(width: 4),
                             IconButton(
+                              constraints: const BoxConstraints(),
+                              padding: EdgeInsets.zero,
                               icon: const Icon(Icons.close_rounded, size: 20),
                               onPressed: () => Navigator.pop(dialogCtx),
                             ),
@@ -2417,7 +2416,7 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
         },
       ),
       actionLabel: 'Manage storage',
-      onAction: _navigateToStoragePage,
+      onAction: () {},
     );
 
     return Column(

@@ -609,8 +609,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             child: TextField(
               controller: _otpController,
               keyboardType: TextInputType.number,
+              autofillHints: const [AutofillHints.oneTimeCode],
               textAlign: TextAlign.center,
-              maxLength: 6,
               inputFormatters: [
                 FilteringTextInputFormatter.digitsOnly,
                 LengthLimitingTextInputFormatter(6),

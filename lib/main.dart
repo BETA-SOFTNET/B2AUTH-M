@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show ProviderContainer, UncontrolledProviderScope;
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:provider/provider.dart';
+import 'core/auth/auth_controller.dart';
+import 'core/network/api_client.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/splash_screen.dart';
 import 'core/services/local_storage_service.dart';
@@ -70,9 +73,14 @@ void main() async {
     }
     return null;
   };
-  
+
+  final providerContainer = ProviderContainer();
+  ApiClient.onTokenRefresh = () =>
+      providerContainer.read(authControllerProvider.notifier).refreshAccessTokenSingleFlight();
+
   runApp(
-    ProviderScope(
+    UncontrolledProviderScope(
+      container: providerContainer,
       child: MultiProvider(
         providers: [
           ChangeNotifierProvider(create: (_) => AccountProvider()),

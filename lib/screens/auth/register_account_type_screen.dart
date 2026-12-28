@@ -36,6 +36,7 @@ class _RegisterAccountTypeScreenState
   bool _isSendingMobileOtp = false;
   bool _isVerifyingMobileOtp = false;
   bool _showPassword = false;
+  bool _showConfirmPassword = false;
   late CountryOption _selectedCountry;
   String get _selectedCountryCode => _selectedCountry.code;
   final _otpController = TextEditingController();
@@ -70,10 +71,7 @@ class _RegisterAccountTypeScreenState
           setState(() {});
         }
       });
-    _selectedCountry = _countryOptions.firstWhere(
-      (c) => c.code == '+1' && c.name == 'United States',
-      orElse: () => _countryOptions.first,
-    );
+    _selectedCountry = _countryOptions.first;
     _applyInitialStep(widget.initialStep);
   }
 
@@ -711,9 +709,8 @@ class _RegisterAccountTypeScreenState
         final m = int.tryParse(parts[1]);
         final y = int.tryParse(parts[2]);
         if (d != null && m != null && y != null && m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 1900) {
-          try {
-            return DateTime(y, m, d);
-          } catch (_) {}
+          final dt = DateTime(y, m, d);
+          if (dt.year == y && dt.month == m && dt.day == d) return dt;
         }
       }
     } else if (s.contains('-')) {
@@ -724,18 +721,16 @@ class _RegisterAccountTypeScreenState
           final m = int.tryParse(parts[1]);
           final d = int.tryParse(parts[2]);
           if (d != null && m != null && y != null && m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 1900) {
-            try {
-              return DateTime(y, m, d);
-            } catch (_) {}
+            final dt = DateTime(y, m, d);
+            if (dt.year == y && dt.month == m && dt.day == d) return dt;
           }
         } else {
           final d = int.tryParse(parts[0]);
           final m = int.tryParse(parts[1]);
           final y = int.tryParse(parts[2]);
           if (d != null && m != null && y != null && m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 1900) {
-            try {
-              return DateTime(y, m, d);
-            } catch (_) {}
+            final dt = DateTime(y, m, d);
+            if (dt.year == y && dt.month == m && dt.day == d) return dt;
           }
         }
       }
@@ -781,18 +776,28 @@ class _RegisterAccountTypeScreenState
     return s;
   }
 
-  // Password standard validator: at least 8 chars, 1 letter, 1 number
+  // Password standard validator matching all 6 rules shown in Secure your account
   String? validatePasswordStrength(String password) {
     if (password.isEmpty) {
       return 'Password is required';
     }
+    if (password.contains(' ')) {
+      return 'Password must not contain spaces';
+    }
     if (password.length < 8) {
       return 'Password must be at least 8 characters';
     }
-    final hasLetter = RegExp(r'[A-Za-z]').hasMatch(password);
-    final hasDigit = RegExp(r'\d').hasMatch(password);
-    if (!hasLetter || !hasDigit) {
-      return 'Password must contain both letters and numbers';
+    if (!RegExp(r'[A-Z]').hasMatch(password)) {
+      return 'Password must include at least one uppercase letter';
+    }
+    if (!RegExp(r'[a-z]').hasMatch(password)) {
+      return 'Password must include at least one lowercase letter';
+    }
+    if (!RegExp(r'\d').hasMatch(password)) {
+      return 'Password must include at least one number';
+    }
+    if (!RegExp(r'[!@#$%^&*(),.?":{}|<>\-_=+\[\]\\\/;`~]').hasMatch(password)) {
+      return 'Password must include at least one special character';
     }
     return null;
   }
@@ -808,8 +813,11 @@ class _RegisterAccountTypeScreenState
 
   String? validatePersonName(String value, String fieldName) {
     final trimmed = value.trim();
+    final minLength = fieldName.toLowerCase().contains('last name') ? 1 : 2;
     if (trimmed.isEmpty) return '$fieldName is required';
-    if (trimmed.length < 2) return '$fieldName must be at least 2 characters';
+    if (trimmed.length < minLength) {
+      return '$fieldName must be at least $minLength characters';
+    }
     if (trimmed.length > 30) return '$fieldName cannot exceed 30 characters';
     if (!RegExp(r'^[a-zA-Z]').hasMatch(trimmed)) return '$fieldName must start with a letter';
     if (!RegExp(r"^[a-zA-Z\s\.\'\-]+$").hasMatch(trimmed)) {
@@ -1827,16 +1835,6 @@ class _RegisterAccountTypeScreenState
     );
   }
 
-  Future<void> _openCountryPickerDialog() async {
-    final selected = await showDialog<CountryOption>(
-      context: context,
-      builder: (ctx) => _CountryPickerDialog(selectedCountry: _selectedCountry),
-    );
-    if (selected != null && mounted) {
-      setState(() => _selectedCountry = selected);
-    }
-  }
-
   Widget _buildPersonalMobileVerifyStep(bool isMobile) {
     if (!_phoneOtpSent) {
       // Step 4A: Phone Number entry
@@ -1887,28 +1885,22 @@ class _RegisterAccountTypeScreenState
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
             child: Row(
               children: [
-                InkWell(
-                  onTap: _openCountryPickerDialog,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_selectedCountry.flag, style: const TextStyle(fontSize: 16)),
-                        const SizedBox(width: 4),
-                        const Icon(Icons.arrow_drop_down, color: Color(0xFF64748B), size: 18),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  _selectedCountryCode,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFF0F172A),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_selectedCountry.flag, style: const TextStyle(fontSize: 16)),
+                      const SizedBox(width: 6),
+                      Text(
+                        _selectedCountryCode,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -2010,8 +2002,12 @@ class _RegisterAccountTypeScreenState
             child: TextField(
               controller: _otpController,
               keyboardType: TextInputType.number,
+              autofillHints: const [AutofillHints.oneTimeCode],
               textAlign: TextAlign.center,
-              maxLength: 6,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(6),
+              ],
               onChanged: (v) {
                 if (_otpError != null) {
                   setState(() => _otpError = null);
@@ -2394,8 +2390,12 @@ class _RegisterAccountTypeScreenState
           child: TextField(
             controller: _parentOtpController,
             keyboardType: TextInputType.number,
+            autofillHints: const [AutofillHints.oneTimeCode],
             textAlign: TextAlign.center,
-            maxLength: 6,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(6),
+            ],
             onChanged: (v) {
               if (_parentOtpError != null) {
                 setState(() => _parentOtpError = null);
@@ -3420,16 +3420,84 @@ class _RegisterAccountTypeScreenState
     }
   }
 
+  Widget _buildPasswordRuleRow(String label, bool satisfied) {
+    final color = satisfied ? const Color(0xFF16A34A) : const Color(0xFFDC2626);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          satisfied ? Icons.check_rounded : Icons.close_rounded,
+          size: 14,
+          color: color,
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: color,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildPersonalPasswordStep(bool isMobile) {
+    final pw = _passwordController.text;
+    final hasMinLen = pw.length >= 8;
+    final hasUpper = RegExp(r'[A-Z]').hasMatch(pw);
+    final hasLower = RegExp(r'[a-z]').hasMatch(pw);
+    final hasNumber = RegExp(r'\d').hasMatch(pw);
+    final hasSpecial = RegExp(r'[!@#$%^&*(),.?":{}|<>\-_=+\[\]\\\/;`~]').hasMatch(pw);
+    final noSpaces = pw.isNotEmpty && !pw.contains(' ');
+
+    final passedCount = [
+      hasMinLen,
+      hasUpper,
+      hasLower,
+      hasNumber,
+      hasSpecial,
+      noSpaces,
+    ].where((e) => e).length;
+
+    final int activeSegments = pw.isEmpty
+        ? 0
+        : (passedCount <= 2
+              ? 1
+              : (passedCount <= 4 ? 2 : (passedCount == 5 ? 3 : 4)));
+    final String strengthLabel = pw.isEmpty
+        ? ''
+        : (activeSegments == 1
+              ? 'Weak'
+              : (activeSegments == 2
+                    ? 'Fair'
+                    : (activeSegments == 3 ? 'Good' : 'Strong')));
+    final Color strengthColor = activeSegments <= 1
+        ? const Color(0xFFEF4444)
+        : (activeSegments == 2
+              ? const Color(0xFFF59E0B)
+              : (activeSegments == 3
+                    ? const Color(0xFF3B82F6)
+                    : const Color(0xFF16A34A)));
+
+    final allRulesPassed = passedCount == 6;
+    final passwordsMatch =
+        _retypePasswordController.text.isNotEmpty &&
+        _retypePasswordController.text == pw;
+    final canSubmit = allRulesPassed && passwordsMatch && !_isRegistering;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Center(
           child: Text(
-            'Create Password',
+            'Secure your account',
             style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
               color: Color(0xFF0F172A),
             ),
           ),
@@ -3437,9 +3505,9 @@ class _RegisterAccountTypeScreenState
         const SizedBox(height: 6),
         const Center(
           child: Text(
-            'Create a strong password to protect your account.',
+            'Set a strong password for your new account.',
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 13.5,
               color: Color(0xFF64748B),
             ),
             textAlign: TextAlign.center,
@@ -3450,82 +3518,187 @@ class _RegisterAccountTypeScreenState
         _buildSimpleInput(
           label: 'Password',
           controller: _passwordController,
-          hintText: 'Enter at least 8 characters',
+          hintText: '',
           errorText: _passwordError,
           obscureText: !_showPassword,
-          onChanged: (v) {
-            if (_passwordError != null) {
-              setState(() => _passwordError = null);
-            }
+          suffixIcon: IconButton(
+            icon: Icon(
+              _showPassword
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined,
+              size: 18,
+              color: const Color(0xFF64748B),
+            ),
+            onPressed: () => setState(() => _showPassword = !_showPassword),
+          ),
+          onChanged: (_) {
+            setState(() {
+              if (_passwordError != null) _passwordError = null;
+            });
           },
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
 
-        _buildSimpleInput(
-          label: 'Retype Password',
-          controller: _retypePasswordController,
-          hintText: 'Confirm your password',
-          errorText: _retypePasswordError,
-          obscureText: !_showPassword,
-          onChanged: (v) {
-            if (_retypePasswordError != null) {
-              setState(() => _retypePasswordError = null);
-            }
-          },
-        ),
-        const SizedBox(height: 10),
-
+        // Password strength header + 4-segment bar
         Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            SizedBox(
-              width: 24,
-              height: 24,
-              child: Checkbox(
-                value: _showPassword,
-                activeColor: const Color(0xFF4F46E5),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                onChanged: (val) {
-                  setState(() => _showPassword = val ?? false);
-                },
+            const Text(
+              'Password strength',
+              style: TextStyle(
+                fontSize: 12,
+                color: Color(0xFF64748B),
+                fontWeight: FontWeight.w500,
               ),
             ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: GestureDetector(
-                onTap: () {
-                  setState(() => _showPassword = !_showPassword);
-                },
-                child: const Text(
-                  'Show password',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFF334155),
-                    fontWeight: FontWeight.w500,
-                  ),
+            if (strengthLabel.isNotEmpty)
+              Text(
+                strengthLabel,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: strengthColor,
                 ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: List.generate(4, (idx) {
+            final filled = idx < activeSegments;
+            return Expanded(
+              child: Container(
+                height: 4,
+                margin: EdgeInsets.only(right: idx < 3 ? 6 : 0),
+                decoration: BoxDecoration(
+                  color: filled ? strengthColor : const Color(0xFFE2E8F0),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            );
+          }),
+        ),
+        const SizedBox(height: 12),
+
+        // 6-rule validation checklist (2 columns)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildPasswordRuleRow('Minimum 8 characters', hasMinLen),
+                  const SizedBox(height: 6),
+                  _buildPasswordRuleRow('At least one lowercase letter', hasLower),
+                  const SizedBox(height: 6),
+                  _buildPasswordRuleRow('At least one special character', hasSpecial),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildPasswordRuleRow('At least one uppercase letter', hasUpper),
+                  const SizedBox(height: 6),
+                  _buildPasswordRuleRow('At least one number', hasNumber),
+                  const SizedBox(height: 6),
+                  _buildPasswordRuleRow('No spaces', noSpaces),
+                ],
               ),
             ),
           ],
         ),
+        const SizedBox(height: 18),
 
-        const SizedBox(height: 32),
-        _buildStepFooter(
-          onBack: () {
+        _buildSimpleInput(
+          label: 'Confirm Password',
+          controller: _retypePasswordController,
+          hintText: '',
+          errorText: _retypePasswordError,
+          obscureText: !_showConfirmPassword,
+          suffixIcon: IconButton(
+            icon: Icon(
+              _showConfirmPassword
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined,
+              size: 18,
+              color: const Color(0xFF64748B),
+            ),
+            onPressed: () =>
+                setState(() => _showConfirmPassword = !_showConfirmPassword),
+          ),
+          onChanged: (_) {
             setState(() {
-              _phoneOtpSent = false;
-              if (_selectedType == 'child') {
-                _currentChildStep = 'mobile-verify';
-              } else if (_selectedType == 'business') {
-                _currentBusinessStep = 'mobile-verify';
-              } else {
-                _currentPersonalStep = 'mobile-verify';
-              }
+              if (_retypePasswordError != null) _retypePasswordError = null;
             });
           },
-          primaryLabel: 'Create Account',
-          onPrimary: _registerAndCreateAccount,
-          isLoading: _isRegistering,
-          showArrow: true,
+        ),
+        const SizedBox(height: 28),
+
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            TextButton(
+              onPressed: _isRegistering
+                  ? null
+                  : () {
+                      setState(() {
+                        _phoneOtpSent = false;
+                        if (_selectedType == 'child') {
+                          _currentChildStep = 'mobile-verify';
+                        } else if (_selectedType == 'business') {
+                          _currentBusinessStep = 'mobile-verify';
+                        } else {
+                          _currentPersonalStep = 'mobile-verify';
+                        }
+                      });
+                    },
+              child: const Text(
+                'Back',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF334155),
+                ),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: _isRegistering ? null : _registerAndCreateAccount,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: canSubmit
+                    ? const Color(0xFF4F46E5)
+                    : const Color(0xFFA5B4FC),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 22,
+                  vertical: 14,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: _isRegistering
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text(
+                      'Complete Setup',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+            ),
+          ],
         ),
       ],
     );
@@ -3616,7 +3789,7 @@ class _RegisterAccountTypeScreenState
       if (!mounted) return;
       setState(() => _isRegistering = false);
 
-      if (isBusiness) {
+      if (isBusiness && _businessFlow == 'primary') {
         final businessEmail = '$uName@bnxmail.com';
         try {
           final loggedInUser = await AuthRepository.login(businessEmail, pass);
@@ -3656,7 +3829,9 @@ class _RegisterAccountTypeScreenState
           content: Text(
             isChild
                 ? 'Child account successfully created! Please log in.'
-                : 'Account successfully created! Please log in.',
+                : (isBusiness
+                      ? 'Business account successfully created! Please log in.'
+                      : 'Account successfully created! Please log in.'),
           ),
           backgroundColor: const Color(0xFF10B981),
           behavior: SnackBarBehavior.floating,
@@ -6669,25 +6844,99 @@ class DateInputFormatter extends TextInputFormatter {
 }
 
 class DobSlashInputFormatter extends TextInputFormatter {
+  static int _countDigitsBefore(String text, int cursorOffset) {
+    final safeEnd = cursorOffset.clamp(0, text.length);
+    int digits = 0;
+    for (int i = 0; i < safeEnd; i++) {
+      final code = text.codeUnitAt(i);
+      if (code >= 48 && code <= 57) digits++;
+    }
+    return digits;
+  }
+
+  static int _offsetAfterDigits(String formatted, int targetDigits) {
+    if (targetDigits <= 0) return 0;
+    int seen = 0;
+    for (int i = 0; i < formatted.length; i++) {
+      final code = formatted.codeUnitAt(i);
+      if (code >= 48 && code <= 57) {
+        seen++;
+        if (seen == targetDigits) {
+          return i + 1;
+        }
+      }
+    }
+    return formatted.length;
+  }
+
   @override
   TextEditingValue formatEditUpdate(
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    final digitsOnly = newValue.text.replaceAll(RegExp(r'[^\d]'), '');
-    final buffer = StringBuffer();
-
-    for (int i = 0; i < digitsOnly.length && i < 8; i++) {
-      if (i == 2 || i == 4) {
-        buffer.write('-');
-      }
-      buffer.write(digitsOnly[i]);
+    final raw = newValue.text;
+    if (raw.isEmpty) {
+      return const TextEditingValue(
+        text: '',
+        selection: TextSelection.collapsed(offset: 0),
+      );
     }
 
-    final formatted = buffer.toString();
+    final baseOffset = newValue.selection.baseOffset;
+    final atEnd = baseOffset < 0 || baseOffset >= raw.length;
+    final digitsBeforeCursor = atEnd ? -1 : _countDigitsBefore(raw, baseOffset);
+
+    late final String formatted;
+
+    // If user typed explicit separators ('-' or '/'), preserve them while
+    // strictly bounding each segment: dd (<=2), mm (<=2), yyyy (<=4).
+    if (raw.contains('-') || raw.contains('/')) {
+      final sanitized = raw.replaceAll(RegExp(r'[^0-9\-/]'), '');
+      final buffer = StringBuffer();
+      int segmentIndex = 0;
+      int segmentDigits = 0;
+
+      for (int i = 0; i < sanitized.length; i++) {
+        final ch = sanitized[i];
+        if (ch == '-' || ch == '/') {
+          if (segmentDigits == 0 || segmentIndex >= 2) continue;
+          buffer.write(ch);
+          segmentIndex++;
+          segmentDigits = 0;
+        } else {
+          final maxLen = segmentIndex < 2 ? 2 : 4;
+          if (segmentDigits < maxLen) {
+            buffer.write(ch);
+            segmentDigits++;
+          } else if (segmentIndex < 2) {
+            buffer.write('-');
+            buffer.write(ch);
+            segmentIndex++;
+            segmentDigits = 1;
+          }
+        }
+      }
+      formatted = buffer.toString();
+    } else {
+      // Otherwise auto-insert '-' at dd-mm-yyyy boundaries when typing digits.
+      final digitsOnly = raw.replaceAll(RegExp(r'[^\d]'), '');
+      final buffer = StringBuffer();
+      for (int i = 0; i < digitsOnly.length && i < 8; i++) {
+        if (i == 2 || i == 4) {
+          buffer.write('-');
+        }
+        buffer.write(digitsOnly[i]);
+      }
+      formatted = buffer.toString();
+    }
+
+    final nextCursor = atEnd
+        ? formatted.length
+        : _offsetAfterDigits(formatted, digitsBeforeCursor);
+
     return TextEditingValue(
       text: formatted,
-      selection: TextSelection.collapsed(offset: formatted.length),
+      selection: TextSelection.collapsed(offset: nextCursor),
     );
   }
 }
@@ -6699,193 +6948,8 @@ class CountryOption {
   const CountryOption({required this.flag, required this.code, required this.name});
 }
 
-class _CountryPickerDialog extends StatefulWidget {
-  final CountryOption selectedCountry;
-
-  const _CountryPickerDialog({required this.selectedCountry});
-
-  @override
-  State<_CountryPickerDialog> createState() => _CountryPickerDialogState();
-}
-
-class _CountryPickerDialogState extends State<_CountryPickerDialog> {
-  final TextEditingController _searchController = TextEditingController();
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final query = _searchController.text.trim().toLowerCase();
-    final filtered = _countryOptions.where((c) {
-      if (query.isEmpty) return true;
-      return c.name.toLowerCase().contains(query) ||
-          c.code.toLowerCase().contains(query);
-    }).toList();
-
-    final maxDialogHeight =
-        (MediaQuery.sizeOf(context).height * 0.6).clamp(220.0, 380.0);
-
-    return Dialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Color(0xFFE2E8F0)),
-      ),
-      child: SizedBox(
-        width: 340,
-        height: maxDialogHeight,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: TextField(
-                  controller: _searchController,
-                  onChanged: (_) => setState(() {}),
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    color: Color(0xFF0F172A),
-                  ),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    hintText: 'search',
-                    hintStyle: TextStyle(
-                      fontSize: 13.5,
-                      color: Color(0xFF94A3B8),
-                    ),
-                    prefixIcon: Icon(
-                      Icons.search_rounded,
-                      size: 18,
-                      color: Color(0xFF64748B),
-                    ),
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(vertical: 10),
-                  ),
-                ),
-              ),
-            ),
-            const Divider(height: 1, color: Color(0xFFF1F5F9)),
-            Expanded(
-              child: filtered.isEmpty
-                  ? const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Text(
-                          'No countries found',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      ),
-                    )
-                  : ListView.builder(
-                      itemCount: filtered.length,
-                      itemBuilder: (_, index) {
-                        final c = filtered[index];
-                        final isSelected = c.name == widget.selectedCountry.name &&
-                            c.code == widget.selectedCountry.code;
-                        return InkWell(
-                          onTap: () => Navigator.pop(context, c),
-                          child: Container(
-                            color: isSelected
-                                ? const Color(0xFFF1F5F9)
-                                : Colors.transparent,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            ),
-                            child: Row(
-                              children: [
-                                Text(
-                                  c.flag,
-                                  style: const TextStyle(fontSize: 16),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    '${c.name} ${c.code}',
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: isSelected
-                                          ? FontWeight.w600
-                                          : FontWeight.w400,
-                                      color: const Color(0xFF0F172A),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 const List<CountryOption> _countryOptions = [
-  CountryOption(flag: '🇦🇫', code: '+93', name: 'Afghanistan'),
-  CountryOption(flag: '🇦🇺', code: '+61', name: 'Australia'),
-  CountryOption(flag: '🇦🇹', code: '+43', name: 'Austria'),
-  CountryOption(flag: '🇧🇩', code: '+880', name: 'Bangladesh'),
-  CountryOption(flag: '🇧🇪', code: '+32', name: 'Belgium'),
-  CountryOption(flag: '🇧🇷', code: '+55', name: 'Brazil'),
-  CountryOption(flag: '🇨🇦', code: '+1', name: 'Canada'),
-  CountryOption(flag: '🇨🇳', code: '+86', name: 'China'),
-  CountryOption(flag: '🇩🇰', code: '+45', name: 'Denmark'),
-  CountryOption(flag: '🇪🇬', code: '+20', name: 'Egypt'),
-  CountryOption(flag: '🇫🇮', code: '+358', name: 'Finland'),
-  CountryOption(flag: '🇫🇷', code: '+33', name: 'France'),
-  CountryOption(flag: '🇩🇪', code: '+49', name: 'Germany'),
   CountryOption(flag: '🇮🇳', code: '+91', name: 'India'),
-  CountryOption(flag: '🇮🇩', code: '+62', name: 'Indonesia'),
-  CountryOption(flag: '🇮🇪', code: '+353', name: 'Ireland'),
-  CountryOption(flag: '🇮🇱', code: '+972', name: 'Israel'),
-  CountryOption(flag: '🇮🇹', code: '+39', name: 'Italy'),
-  CountryOption(flag: '🇯🇵', code: '+81', name: 'Japan'),
-  CountryOption(flag: '🇰🇪', code: '+254', name: 'Kenya'),
-  CountryOption(flag: '🇲🇾', code: '+60', name: 'Malaysia'),
-  CountryOption(flag: '🇲🇽', code: '+52', name: 'Mexico'),
-  CountryOption(flag: '🇳🇱', code: '+31', name: 'Netherlands'),
-  CountryOption(flag: '🇳🇿', code: '+64', name: 'New Zealand'),
-  CountryOption(flag: '🇳🇬', code: '+234', name: 'Nigeria'),
-  CountryOption(flag: '🇳🇴', code: '+47', name: 'Norway'),
-  CountryOption(flag: '🇵🇰', code: '+92', name: 'Pakistan'),
-  CountryOption(flag: '🇵🇭', code: '+63', name: 'Philippines'),
-  CountryOption(flag: '🇵🇱', code: '+48', name: 'Poland'),
-  CountryOption(flag: '🇵🇹', code: '+351', name: 'Portugal'),
-  CountryOption(flag: '🇶🇦', code: '+974', name: 'Qatar'),
-  CountryOption(flag: '🇷🇺', code: '+7', name: 'Russia'),
-  CountryOption(flag: '🇸🇦', code: '+966', name: 'Saudi Arabia'),
-  CountryOption(flag: '🇸🇬', code: '+65', name: 'Singapore'),
-  CountryOption(flag: '🇿🇦', code: '+27', name: 'South Africa'),
-  CountryOption(flag: '🇰🇷', code: '+82', name: 'South Korea'),
-  CountryOption(flag: '🇪🇸', code: '+34', name: 'Spain'),
-  CountryOption(flag: '🇱🇰', code: '+94', name: 'Sri Lanka'),
-  CountryOption(flag: '🇸🇪', code: '+46', name: 'Sweden'),
-  CountryOption(flag: '🇨🇭', code: '+41', name: 'Switzerland'),
-  CountryOption(flag: '🇹🇭', code: '+66', name: 'Thailand'),
-  CountryOption(flag: '🇹🇷', code: '+90', name: 'Turkey'),
-  CountryOption(flag: '🇺🇦', code: '+380', name: 'Ukraine'),
-  CountryOption(flag: '🇦🇪', code: '+971', name: 'United Arab Emirates'),
-  CountryOption(flag: '🇬🇧', code: '+44', name: 'United Kingdom'),
-  CountryOption(flag: '🇺🇸', code: '+1', name: 'United States'),
-  CountryOption(flag: '🇻🇳', code: '+84', name: 'Vietnam'),
 ];
 
 class _ChoiceCard extends StatefulWidget {

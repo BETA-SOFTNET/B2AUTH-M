@@ -433,7 +433,7 @@ void main() {
   });
 
   group('ManageAccountScreen Account Storage Integration', () {
-    testWidgets('Tapping Account storage in sidebar opens MacOsStoragePage', (
+    testWidgets('Account storage tab is hidden from top bar and sidebar', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(1440, 900);
@@ -449,19 +449,12 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      // Sidebar has 'Account storage'
-      final accountStorageTab = find.text('Account storage').first;
-      expect(accountStorageTab, findsOneWidget);
-
-      await tester.tap(accountStorageTab);
-      await tester.pumpAndSettle();
-
-      // Verify MacOsStoragePage is pushed
-      expect(find.byType(MacOsStoragePage), findsOneWidget);
+      // Only the Home overview card contains 'Account storage'; the sidebar tab is hidden.
+      expect(find.text('Account storage'), findsOneWidget);
     });
 
     testWidgets(
-      'Manage storage action on Overview card pushes MacOsStoragePage',
+      'Manage storage button on Home card stays on screen without navigating',
       (tester) async {
         tester.view.physicalSize = const Size(1440, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -476,7 +469,6 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
 
-        // Scroll until 'Manage storage' is visible
         final manageStorageAction = find.text('Manage storage');
         expect(manageStorageAction, findsOneWidget);
 
@@ -487,12 +479,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Tap Manage storage
         await tester.tap(manageStorageAction);
         await tester.pumpAndSettle();
 
-        // Verify MacOsStoragePage has appeared
-        expect(find.byType(MacOsStoragePage), findsOneWidget);
+        expect(find.byType(MacOsStoragePage), findsNothing);
       },
     );
   });

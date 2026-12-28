@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../services/local_storage_service.dart';
 import 'auth_interceptor.dart';
 import 'auth_repository.dart';
 import 'auth_state.dart';
@@ -35,6 +36,7 @@ class AuthController extends StateNotifier<AuthSessionState> {
   final TokenStorage storage;
   final AuthRepository repository;
   Future<AuthSessionState>? _bootstrapFuture;
+  Completer<String?>? _singleFlightRefreshCompleter;
 
   AuthController({
     required this.storage,
@@ -48,11 +50,92 @@ class AuthController extends StateNotifier<AuthSessionState> {
     });
   }
 
+  Future<void> _syncSessionToLegacyCaches(StoredSession session) async {
+    final token = session.accessToken;
+    final cleanEmail = session.email?.trim().toLowerCase();
+    if (cleanEmail != null && cleanEmail.isNotEmpty) {
+      await LocalStorageService.setString('active_email', cleanEmail);
+    }
+    if (token != null && token.isNotEmpty) {
+      await LocalStorageService.setString('access_token', token);
+      if (cleanEmail != null && cleanEmail.isNotEmpty) {
+        await LocalStorageService.setString('token_$cleanEmail', token);
+      }
+    }
+  }
+
+  /// Single-flight silent refresh usable by non-Dio HTTP clients (`ApiClient`).
+  /// Returns the new access token on success, or `null` on transient failure
+  /// (keeping the user signed in) or revocation.
+  Future<String?> refreshAccessTokenSingleFlight() async {
+    final existing = _singleFlightRefreshCompleter;
+    if (existing != null) {
+      return existing.future;
+    }
+
+    final completer = Completer<String?>();
+    _singleFlightRefreshCompleter = completer;
+
+    try {
+      final outcome = await repository.refreshSession();
+      if (outcome == RefreshStatus.success) {
+        final refreshed = await storage.readSession();
+        await _syncSessionToLegacyCaches(refreshed);
+        state = AuthSessionState(
+          status: AuthStatus.authenticated,
+          userId: refreshed.userId,
+          email: refreshed.email,
+          activeTenantId: refreshed.activeTenantId,
+          deviceId: refreshed.deviceId,
+        );
+        completer.complete(refreshed.accessToken);
+        return refreshed.accessToken;
+      }
+      if (outcome == RefreshStatus.revoked) {
+        await handleSessionExpired();
+      }
+      completer.complete(null);
+      return null;
+    } catch (_) {
+      completer.complete(null);
+      return null;
+    } finally {
+      if (identical(_singleFlightRefreshCompleter, completer)) {
+        _singleFlightRefreshCompleter = null;
+      }
+    }
+  }
+
   Future<AuthSessionState> _runBootstrap() async {
     await storage.ensureCleanInstallState();
     final session = await storage.readSession();
 
     if (!session.hasRefreshToken) {
+      // Fallback: if user accounts exist in LocalStorageService with an access token,
+      // stay signed in until explicit manual Sign Out.
+      final accounts = LocalStorageService.getAccounts();
+      if (accounts.isNotEmpty) {
+        final selectedId = LocalStorageService.getSelectedAccountId();
+        final active = accounts.firstWhere(
+          (a) => a.id == selectedId,
+          orElse: () => accounts.firstWhere((a) => a.isPrimary, orElse: () => accounts.first),
+        );
+        final tok = active.token ??
+            LocalStorageService.getAccountToken(active.id) ??
+            LocalStorageService.getString('token_${active.email.toLowerCase()}') ??
+            LocalStorageService.getString('access_token');
+        if (tok != null && tok.isNotEmpty) {
+          state = AuthSessionState(
+            status: AuthStatus.authenticated,
+            userId: active.id,
+            email: active.email,
+            activeTenantId: active.isBusiness ? 'BUSINESS' : 'PERSONAL',
+            deviceId: session.deviceId,
+          );
+          return state;
+        }
+      }
+
       state = AuthSessionState(
         status: AuthStatus.unauthenticated,
         deviceId: session.deviceId,
@@ -62,6 +145,7 @@ class AuthController extends StateNotifier<AuthSessionState> {
 
     // Access token still valid: enter app optimistically, validate in background
     if (!session.isAccessTokenExpired()) {
+      await _syncSessionToLegacyCaches(session);
       state = AuthSessionState(
         status: AuthStatus.authenticated,
         userId: session.userId,
@@ -78,6 +162,7 @@ class AuthController extends StateNotifier<AuthSessionState> {
     switch (refreshOutcome) {
       case RefreshStatus.success:
         final refreshed = await storage.readSession();
+        await _syncSessionToLegacyCaches(refreshed);
         state = AuthSessionState(
           status: AuthStatus.authenticated,
           userId: refreshed.userId,
@@ -90,6 +175,7 @@ class AuthController extends StateNotifier<AuthSessionState> {
 
       case RefreshStatus.transientFailure:
         // Network/timeout/5xx: keep user signed in (degraded offline mode)
+        await _syncSessionToLegacyCaches(session);
         state = AuthSessionState(
           status: AuthStatus.authenticatedOffline,
           userId: session.userId,

@@ -164,6 +164,9 @@ Future<void> syncAuthenticatedAccountToApp(
 
   if (accessToken.isNotEmpty) {
     final syncedAccount = existingAccount;
+    final accountsNotifier = ref.read(manage_acc.accountsProvider.notifier);
+    final authController = ref.read(authControllerProvider.notifier);
+
     LocalStorageService.setString('active_email', syncedAccount.email.trim().toLowerCase());
     LocalStorageService.setString('access_token', accessToken);
     unawaited(() async {
@@ -171,17 +174,16 @@ Future<void> syncAuthenticatedAccountToApp(
       await TokenService.saveTokens(
         accessToken: accessToken,
         refreshToken: refreshToken ?? '',
+        email: syncedAccount.email,
       );
-      await ref
-          .read(manage_acc.accountsProvider.notifier)
-          .switchAccount(syncedAccount.email, ref);
-      await ref.read(authControllerProvider.notifier).recordAuthenticatedSession(
+      await authController.recordAuthenticatedSession(
         accessToken: accessToken,
         refreshToken: refreshToken,
         userId: syncedAccount.id,
         email: syncedAccount.email,
         activeTenantId: syncedAccount.isBusiness ? 'BUSINESS' : 'PERSONAL',
       );
+      await accountsNotifier.switchAccount(syncedAccount.email);
     }());
     accountProvider.fetchProfileFromApi(
       accessToken,
