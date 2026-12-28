@@ -7,6 +7,7 @@ import '../core/theme/app_colors.dart';
 import '../core/providers/settings_provider.dart';
 import '../core/providers/account_provider.dart';
 import '../core/services/local_storage_service.dart';
+import 'auth/login_screen.dart';
 import 'dashboard/dashboard_page.dart';
 import 'security/security_page.dart';
 import 'settings/settings_page.dart';
@@ -23,24 +24,13 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0; // Match macOS default tab (Dashboard)
+  int _selectedFilterIndex = 0;
   final GlobalKey _avatarKey = GlobalKey();
-
-  late final List<Widget> _pages;
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
   void initState() {
     super.initState();
-    _pages = [
-      DashboardPage(
-        onSwitchTab: (index) => setState(() => _selectedIndex = index),
-      ),
-      SecurityPage(
-        onSwitchTab: (index) => setState(() => _selectedIndex = index),
-      ),
-      SettingsPage(
-        onSwitchTab: (index) => setState(() => _selectedIndex = index),
-      ),
-    ];
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final accProvider = context.read<AccountProvider>();
@@ -89,10 +79,26 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final settings = context.watch<SettingsProvider>();
+    final pages = [
+      DashboardPage(
+        selectedFilterIndex: _selectedFilterIndex,
+        onSwitchTab: (index) => setState(() => _selectedIndex = index),
+      ),
+      SecurityPage(
+        onSwitchTab: (index) => setState(() => _selectedIndex = index),
+      ),
+      SettingsPage(
+        onSwitchTab: (index) => setState(() => _selectedIndex = index),
+      ),
+    ];
 
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: MacOsTheme.background,
       extendBody: true,
+      drawer: _selectedIndex == 0
+          ? _buildMobileLeftSidebarDrawer(settings.accentColor)
+          : null,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -104,7 +110,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: IndexedStack(
                   key: ValueKey<int>(_selectedIndex),
                   index: _selectedIndex,
-                  children: _pages,
+                  children: pages,
                 ),
               ),
             ),
@@ -112,6 +118,183 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       bottomNavigationBar: _buildBottomNavigationBar(settings.accentColor),
+    );
+  }
+
+  Widget _buildMobileLeftSidebarDrawer(Color accentColor) {
+    const items = <({int index, IconData icon, String label})>[
+      (index: 0, icon: Icons.mail_outline_rounded, label: 'All Accounts'),
+      (index: 1, icon: Icons.check_circle_outline_rounded, label: 'Primary\nAccount'),
+      (index: 2, icon: Icons.domain_outlined, label: 'Business\nAccount'),
+      (index: 3, icon: Icons.person_outline_rounded, label: 'Personal\nAccount'),
+      (index: 4, icon: Icons.person_outline_rounded, label: 'Child\nAccount'),
+    ];
+
+    return Drawer(
+      width: 248,
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Top B2Auth header matching the screenshot
+            Container(
+              padding: const EdgeInsets.fromLTRB(24, 18, 20, 18),
+              decoration: const BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: MacOsTheme.border, width: 1.0),
+                ),
+              ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: B2AuthLogoImage(
+                      padding: EdgeInsets.zero,
+                      fallbackColor: accentColor,
+                      fallbackIconSize: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  const Text(
+                    'B2Auth',
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                      color: MacOsTheme.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(left: 12, bottom: 14),
+                      child: Text(
+                        'YOUR ACCOUNTS',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.9,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ),
+                    ...items.map((item) {
+                      final isSelected = _selectedFilterIndex == item.index;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: InkWell(
+                          onTap: () {
+                            setState(() => _selectedFilterIndex = item.index);
+                            Navigator.of(context).pop();
+                          },
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? const Color(0xFFEEF4FF)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? Colors.transparent
+                                        : const Color(0xFFF1F5F9),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    item.icon,
+                                    size: 18,
+                                    color: isSelected
+                                        ? const Color(0xFF2563EB)
+                                        : const Color(0xFF475569),
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Text(
+                                    item.label,
+                                    style: TextStyle(
+                                      fontSize: 14.5,
+                                      height: 1.2,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w700
+                                          : FontWeight.w600,
+                                      color: isSelected
+                                          ? const Color(0xFF2563EB)
+                                          : const Color(0xFF0F172A),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 12),
+                    InkWell(
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const LoginScreen()),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(14),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 12,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.add,
+                              size: 20,
+                              color: Color(0xFF475569),
+                            ),
+                            SizedBox(width: 18),
+                            Expanded(
+                              child: Text(
+                                'Add account',
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: Color(0xFF475569),
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -132,6 +315,20 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          if (_selectedIndex == 0) ...[
+            IconButton(
+              icon: const Icon(
+                Icons.menu_rounded,
+                color: AppColors.textPrimary,
+                size: 24,
+              ),
+              tooltip: 'Accounts Menu',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+            ),
+            const SizedBox(width: 6),
+          ],
           Container(
             width: 38,
             height: 38,

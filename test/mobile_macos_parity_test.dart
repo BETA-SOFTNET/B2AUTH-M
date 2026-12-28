@@ -9,7 +9,6 @@ import 'package:b2auth/core/services/local_storage_service.dart';
 import 'package:b2auth/core/theme/app_theme.dart';
 import 'package:b2auth/core/utils/platform_utils.dart';
 import 'package:b2auth/screens/auth/notifiers/auth_notifier.dart';
-import 'package:b2auth/screens/dashboard/dashboard_page.dart';
 import 'package:b2auth/screens/home_screen.dart';
 import 'package:b2auth/screens/legal/legal_documents_page.dart';
 import 'package:b2auth/screens/settings/settings_page.dart';
@@ -67,9 +66,11 @@ void main() {
   }
 
   testWidgets('DashboardPage and SettingsPage render macOS views without overflow on 360x780 mobile', (tester) async {
+    PlatformUtils.debugOverrideMobile = true;
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
+      PlatformUtils.debugOverrideMobile = null;
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
     });
@@ -93,7 +94,7 @@ void main() {
 
     await tester.pumpWidget(
       wrapMobile(
-        const Scaffold(body: DashboardPage()),
+        const HomeScreen(),
         accountProvider: accountProvider,
         securityProvider: securityProvider,
         authNotifier: authNotifier,
@@ -101,21 +102,28 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 200));
 
-    // macOS Dashboard sections & filter pills without Linked Apps shortcut
+    // macOS Dashboard sections rendered without top filter strip
     expect(find.text('Admin'), findsOneWidget);
     expect(find.text('Logged-in Identities'), findsOneWidget);
     expect(find.text('Linked Apps'), findsNothing);
-    expect(find.text('All Accounts'), findsOneWidget);
-    expect(find.text('Primary'), findsOneWidget);
-    expect(find.text('Business'), findsOneWidget);
-    expect(find.text('Personal'), findsOneWidget);
+    expect(find.text('All Accounts'), findsNothing);
     expect(tester.takeException(), isNull);
 
-    // Tap Business filter pill and confirm only business accounts show
-    await tester.ensureVisible(find.text('Business'));
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.text('Business'));
-    await tester.pump(const Duration(milliseconds: 150));
+    // Open left sidebar drawer and verify sidebar items match desktop sidebar
+    await tester.tap(find.byIcon(Icons.menu_rounded));
+    await tester.pumpAndSettle();
+
+    expect(find.text('YOUR ACCOUNTS'), findsOneWidget);
+    expect(find.text('All Accounts'), findsOneWidget);
+    expect(find.text('Primary\nAccount'), findsOneWidget);
+    expect(find.text('Business\nAccount'), findsOneWidget);
+    expect(find.text('Personal\nAccount'), findsOneWidget);
+    expect(find.text('Child\nAccount'), findsOneWidget);
+    expect(find.text('Add account'), findsOneWidget);
+
+    // Tap Business Account in left sidebar and confirm filter applies
+    await tester.tap(find.text('Business\nAccount'));
+    await tester.pumpAndSettle();
     expect(find.text('BUSINESS ACCOUNTS'), findsOneWidget);
     expect(find.text('PERSONAL ACCOUNTS'), findsNothing);
     expect(tester.takeException(), isNull);
