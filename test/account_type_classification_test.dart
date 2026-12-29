@@ -200,5 +200,88 @@ void main() {
       expect(find.text('PERSONAL ACCOUNTS'), findsOneWidget);
       expect(find.text('BUSINESS ACCOUNTS'), findsNothing);
     });
+
+    test('UserAccount.fromMap parses CHILD dynamically from API map', () {
+      final childAcc = UserAccount.fromMap({
+        'id': '901',
+        'email': 'childravi1@bnxmail.com',
+        'name': 'Ravi Child',
+        'accountType': 'CHILD',
+      });
+      expect(childAcc.type, equals(AccountType.child));
+      expect(childAcc.isChild, isTrue);
+      expect(childAcc.isPersonal, isFalse);
+      expect(childAcc.isBusiness, isFalse);
+      expect(childAcc.accountTypeDisplay, equals('CHILD'));
+    });
+
+    testWidgets('Dashboard classifies CHILD accounts under CHILD ACCOUNTS and not PERSONAL ACCOUNTS', (
+      WidgetTester tester,
+    ) async {
+      final personalAcc = UserAccount(
+        id: 'p1',
+        name: 'Ravi',
+        displayName: 'Ravi',
+        username: 'ravi',
+        email: 'ravi@bnxmail.com',
+        avatarLetter: 'R',
+        type: AccountType.personal,
+        createdAt: DateTime.now(),
+        lastUsed: DateTime.now(),
+      );
+      final childAcc = UserAccount(
+        id: 'c1',
+        name: 'Ravi Child',
+        displayName: 'Ravi Child',
+        username: 'childravi1',
+        email: 'childravi1@bnxmail.com',
+        avatarLetter: 'R',
+        type: AccountType.child,
+        createdAt: DateTime.now(),
+        lastUsed: DateTime.now(),
+      );
+
+      final provider = AccountProvider()
+        ..addAccount(personalAcc)
+        ..addAccount(childAcc);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: provider),
+            ChangeNotifierProvider(create: (_) => AuthNotifier()),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: MacOsDashboardView(selectedFilterIndex: 0),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('PERSONAL ACCOUNTS'), findsOneWidget);
+      expect(find.text('CHILD ACCOUNTS'), findsOneWidget);
+
+      // Child filter tab (selectedFilterIndex: 4) shows only child account
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: provider),
+            ChangeNotifierProvider(create: (_) => AuthNotifier()),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: MacOsDashboardView(selectedFilterIndex: 4),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('CHILD ACCOUNTS'), findsOneWidget);
+      expect(find.text('childravi1@bnxmail.com'), findsWidgets);
+      expect(find.text('ravi@bnxmail.com'), findsNothing);
+    });
   });
 }

@@ -62,6 +62,7 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
     // Dynamic categorisation based on live API accountType
     final businessAccounts = accounts.where((a) => a.isBusiness).toList();
     final personalAccounts = accounts.where((a) => a.isPersonal).toList();
+    final childAccounts = accounts.where((a) => a.isChild).toList();
     final primaryAccounts = accounts.where((a) => a.isPrimary).toList();
 
     return LayoutBuilder(
@@ -279,7 +280,19 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
               ),
               const SizedBox(height: 24),
             ],
-            if (businessAccounts.isEmpty && personalAccounts.isEmpty) ...[
+            if (childAccounts.isNotEmpty) ...[
+              _buildAccountSection(
+                icon: Icons.child_care_outlined,
+                title: 'CHILD ACCOUNTS',
+                sectionAccounts: childAccounts,
+                selectedUser: selectedUser,
+                accountProvider: accountProvider,
+              ),
+              const SizedBox(height: 24),
+            ],
+            if (businessAccounts.isEmpty &&
+                personalAccounts.isEmpty &&
+                childAccounts.isEmpty) ...[
               _buildAccountSection(
                 icon: Icons.mail_outline_rounded,
                 title: 'ALL ACCOUNTS',
@@ -322,9 +335,9 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
           ] else if (widget.selectedFilterIndex == 4) ...[
             // "Child Account" tab
             _buildAccountSection(
-              icon: Icons.person_outline_rounded,
+              icon: Icons.child_care_outlined,
               title: 'CHILD ACCOUNTS',
-              sectionAccounts: [],
+              sectionAccounts: childAccounts,
               selectedUser: selectedUser,
               accountProvider: accountProvider,
               emptyMessage: 'No child accounts found.',

@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-enum AccountType { personal, business, work, education }
+enum AccountType { personal, business, work, education, child }
 
 class UserAccount {
   final String id;
@@ -67,7 +67,33 @@ class UserAccount {
 
   bool get isBusiness => type == AccountType.business || type == AccountType.work;
   bool get isPersonal => type == AccountType.personal || type == AccountType.education;
-  String get accountTypeDisplay => isBusiness ? 'BUSINESS' : 'PERSONAL';
+  bool get isChild => type == AccountType.child;
+  String get accountTypeDisplay =>
+      isBusiness ? 'BUSINESS' : (isChild ? 'CHILD' : 'PERSONAL');
+
+  /// Classifies raw API/storage account type strings and role/org hints.
+  static AccountType parseAccountType(
+    dynamic rawType, {
+    dynamic role,
+    dynamic organization,
+    dynamic isChildFlag,
+  }) {
+    final typeStr = rawType?.toString().trim().toUpperCase() ?? '';
+    final roleStr = role?.toString().trim().toUpperCase() ?? '';
+    if (isChildFlag == true ||
+        typeStr.contains('CHILD') ||
+        roleStr.contains('CHILD')) {
+      return AccountType.child;
+    }
+    if (typeStr.contains('BUSINESS') ||
+        typeStr.contains('ORG') ||
+        typeStr.contains('WORK') ||
+        roleStr.contains('ORG') ||
+        organization != null) {
+      return AccountType.business;
+    }
+    return AccountType.personal;
+  }
 
   Map<String, dynamic> toMap() {
     return {
@@ -81,7 +107,7 @@ class UserAccount {
       'website': website,
       'avatarLetter': avatarLetter,
       'type': type.index,
-      'accountType': isBusiness ? 'BUSINESS' : 'PERSONAL',
+      'accountType': accountTypeDisplay,
       'isPrimary': isPrimary,
       'isActive': isActive,
       'createdAt': createdAt.toIso8601String(),
@@ -115,20 +141,21 @@ class UserAccount {
                   : 'U')),
       type: () {
         final rawType = map['accountType'] ?? map['type'];
-        if (rawType != null) {
-          final str = rawType.toString().trim().toUpperCase();
-          if (str.contains('BUSINESS') || str.contains('ORG') || str.contains('WORK')) {
-            return AccountType.business;
-          }
-          if (str.contains('PERSONAL')) {
-            return AccountType.personal;
+        if (rawType is int) {
+          if (rawType >= 0 && rawType < AccountType.values.length) {
+            return AccountType.values[rawType];
           }
         }
-        if (map['type'] is int) {
-          final idx = map['type'] as int;
-          if (idx >= 0 && idx < AccountType.values.length) {
-            return AccountType.values[idx];
-          }
+        if (rawType != null ||
+            map['role'] != null ||
+            map['organization'] != null ||
+            map['isChild'] == true) {
+          return UserAccount.parseAccountType(
+            rawType,
+            role: map['role'],
+            organization: map['organization'],
+            isChildFlag: map['isChild'],
+          );
         }
         return AccountType.personal;
       }(),

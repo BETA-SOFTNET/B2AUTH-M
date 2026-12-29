@@ -45,12 +45,12 @@ Future<void> syncAuthenticatedAccountToApp(
       user?.accountType ??
       storedSettings['accountType']?.toString() ??
       storedSettings['mode']?.toString();
-  final isBusiness =
-      (rawType != null && rawType.toUpperCase().contains('BUSINESS')) ||
-      (storedSettings['role']?.toString().toUpperCase().contains('ORG') ==
-          true) ||
-      (storedSettings['organization'] != null);
-  final resolvedType = isBusiness ? AccountType.business : AccountType.personal;
+  final resolvedType = UserAccount.parseAccountType(
+    rawType,
+    role: storedSettings['role'],
+    organization: storedSettings['organization'],
+    isChildFlag: storedSettings['isChild'],
+  );
 
   final fallbackHandle =
       normalizedEmail.contains('@')
@@ -98,7 +98,7 @@ Future<void> syncAuthenticatedAccountToApp(
     LocalStorageService.setString('active_email', normalizedEmail);
     LocalStorageService.setString(
       'account_type_${newAcc.id}',
-      resolvedType == AccountType.business ? 'BUSINESS' : 'PERSONAL',
+      newAcc.accountTypeDisplay,
     );
     LocalStorageService.setSelectedAccountId(newAcc.id);
     accountProvider.addAccount(newAcc);
@@ -125,7 +125,7 @@ Future<void> syncAuthenticatedAccountToApp(
     LocalStorageService.setString('active_email', normalizedEmail);
     LocalStorageService.setString(
       'account_type_${existingAccount.id}',
-      resolvedType == AccountType.business ? 'BUSINESS' : 'PERSONAL',
+      existingAccount.accountTypeDisplay,
     );
     LocalStorageService.setSelectedAccountId(existingAccount.id);
     existingAccount.lastUsed = DateTime.now();
@@ -142,7 +142,7 @@ Future<void> syncAuthenticatedAccountToApp(
               : existingAccount.name,
       'accessToken': accessToken,
       'isPrimary': existingAccount.isPrimary,
-      'accountType': existingAccount.isBusiness ? 'BUSINESS' : 'PERSONAL',
+      'accountType': existingAccount.accountTypeDisplay,
     });
   }
 
