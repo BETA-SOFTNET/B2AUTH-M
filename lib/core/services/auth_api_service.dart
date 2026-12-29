@@ -40,18 +40,17 @@ class AuthApiService {
     );
   }
 
-  /// Step 2 of Login: Verifying password with tempToken from Step 1.
+  /// Verify 2FA TOTP or backup recovery code with tempToken from Step 1.
   /// Endpoint: POST https://api.bnxmail.com/api/auth/login/2fa
-  Future<ApiResponse> loginStep2({
+  Future<ApiResponse> verifyLogin2fa({
     required String tempToken,
-    required String password,
+    required String code,
   }) async {
     return await ApiClient.post(
       ApiConstants.login2fa,
-      token: tempToken.isNotEmpty ? tempToken : null,
       body: {
         'tempToken': tempToken,
-        'password': password,
+        'code': code.trim(),
       },
     );
   }

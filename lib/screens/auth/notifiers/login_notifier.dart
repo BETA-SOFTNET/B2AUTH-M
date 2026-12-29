@@ -10,6 +10,9 @@ class LoginState {
   final String? generalError;
   final bool staySignedIn;
   final UserModel? user;
+  final bool requires2fa;
+  final String? tempToken;
+  final String? pending2faEmail;
 
   LoginState({
     this.isLoading = false,
@@ -18,6 +21,9 @@ class LoginState {
     this.generalError,
     this.staySignedIn = true,
     this.user,
+    this.requires2fa = false,
+    this.tempToken,
+    this.pending2faEmail,
   });
 
   LoginState copyWith({
@@ -28,6 +34,9 @@ class LoginState {
     bool? staySignedIn,
     UserModel? user,
     bool clearUser = false,
+    bool? requires2fa,
+    String? tempToken,
+    String? pending2faEmail,
   }) {
     return LoginState(
       isLoading: isLoading ?? this.isLoading,
@@ -36,6 +45,9 @@ class LoginState {
       generalError: generalError,
       staySignedIn: staySignedIn ?? this.staySignedIn,
       user: clearUser ? null : (user ?? this.user),
+      requires2fa: requires2fa ?? false,
+      tempToken: tempToken,
+      pending2faEmail: pending2faEmail,
     );
   }
 }
@@ -85,6 +97,14 @@ class LoginNotifier extends ValueNotifier<LoginState> {
       final user = await AuthRepository.login(email, password);
       value = value.copyWith(isLoading: false, user: user);
       return true; // Success
+    } on TwoFactorRequiredException catch (e) {
+      value = value.copyWith(
+        isLoading: false,
+        requires2fa: true,
+        tempToken: e.tempToken,
+        pending2faEmail: e.email,
+      );
+      return false;
     } on ApiException catch (e) {
       value = value.copyWith(isLoading: false, generalError: e.message);
       return false;

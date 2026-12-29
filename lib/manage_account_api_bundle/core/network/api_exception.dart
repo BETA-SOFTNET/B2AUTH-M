@@ -18,3 +18,15 @@ class ApiException implements Exception {
   @override
   String toString() => 'ApiException($statusCode): $message';
 }
+
+/// Thrown when `POST /api/auth/login` requires a 2FA challenge (`2FA_REQUIRED`).
+class TwoFactorRequiredException extends ApiException {
+  final String tempToken;
+  final String email;
+
+  const TwoFactorRequiredException({
+    required this.tempToken,
+    required this.email,
+    super.message = 'Two-factor authentication required',
+  }) : super(statusCode: 200);
+}

@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../manage_account_api_bundle/core/network/token_service.dart';
 import '../../manage_account_api_bundle/data/repositories/user_repository.dart';
+import '../../manage_account_api_bundle/models/user_model.dart';
 import '../home_screen.dart';
 import 'auth_session_helper.dart';
 import 'forgot_password_screen.dart';
 import 'notifiers/login_notifier.dart';
 import 'register_account_type_screen.dart';
+import 'two_factor_login_screen.dart';
 import 'widgets/bnx_auth_widgets.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -81,57 +83,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   }
 
   void _handleSignIn() async {
+    final emailInput = _emailController.text.trim();
     final success = await _loginNotifier.signIn(
-      _emailController.text.trim(),
+      emailInput,
       _passwordController.text,
     );
 
     if (success && mounted) {
-      final user = _loginNotifier.authenticatedUser;
-      final newEmail =
-          (user != null && user.email.trim().isNotEmpty
-                  ? user.email
-                  : _emailController.text)
-              .trim()
-              .toLowerCase();
-
-      // Determine if onboarding is required (BUSINESS accounts only, once).
-      final rawAccountType = user?.accountType?.toUpperCase();
-      bool isBusiness = false;
-
-      if (rawAccountType != null && rawAccountType.isNotEmpty) {
-        isBusiness = (rawAccountType == 'BUSINESS');
-      } else {
-        final localSettings = await TokenService.getUserSettings(newEmail);
-        final cachedType =
-            localSettings?['accountType']?.toString().toUpperCase() ??
-            localSettings?['mode']?.toString().toUpperCase();
-        if (cachedType != null && cachedType.isNotEmpty) {
-          isBusiness = (cachedType == 'BUSINESS');
-        } else {
-          try {
-            final profile = await UserRepository.getProfile(
-              email: newEmail,
-            ).timeout(const Duration(milliseconds: 1200));
-            isBusiness = (profile?.accountType?.toUpperCase() == 'BUSINESS');
-          } catch (_) {}
-        }
-      }
-
-      if (!mounted) return;
-      await syncAuthenticatedAccountToApp(
-        context,
-        ref,
-        email: newEmail,
-        user: user,
-        accountTypeOverride: isBusiness ? 'BUSINESS' : null,
+      await _completeSignIn(_loginNotifier.authenticatedUser, emailInput);
+    } else if (mounted &&
+        _loginNotifier.value.requires2fa &&
+        _loginNotifier.value.tempToken != null &&
+        _loginNotifier.value.tempToken!.isNotEmpty) {
+      final verifiedUser = await Navigator.of(context).push<UserModel>(
+        MaterialPageRoute(
+          builder: (_) => TwoFactorLoginScreen(
+            email: _loginNotifier.value.pending2faEmail ?? emailInput,
+            tempToken: _loginNotifier.value.tempToken!,
+          ),
+        ),
       );
-
-      if (mounted) {
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const HomeScreen()),
-          (route) => false,
-        );
+      if (verifiedUser != null && mounted) {
+        await _completeSignIn(verifiedUser, verifiedUser.email);
       }
     } else if (mounted && _loginNotifier.value.generalError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -139,6 +112,54 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           content: Text(_loginNotifier.value.generalError!),
           backgroundColor: Colors.redAccent,
         ),
+      );
+    }
+  }
+
+  Future<void> _completeSignIn(UserModel? user, String fallbackEmail) async {
+    final newEmail =
+        (user != null && user.email.trim().isNotEmpty
+                ? user.email
+                : fallbackEmail)
+            .trim()
+            .toLowerCase();
+
+    // Determine if onboarding is required (BUSINESS accounts only, once).
+    final rawAccountType = user?.accountType?.toUpperCase();
+    bool isBusiness = false;
+
+    if (rawAccountType != null && rawAccountType.isNotEmpty) {
+      isBusiness = (rawAccountType == 'BUSINESS');
+    } else {
+      final localSettings = await TokenService.getUserSettings(newEmail);
+      final cachedType =
+          localSettings?['accountType']?.toString().toUpperCase() ??
+          localSettings?['mode']?.toString().toUpperCase();
+      if (cachedType != null && cachedType.isNotEmpty) {
+        isBusiness = (cachedType == 'BUSINESS');
+      } else {
+        try {
+          final profile = await UserRepository.getProfile(
+            email: newEmail,
+          ).timeout(const Duration(milliseconds: 1200));
+          isBusiness = (profile?.accountType?.toUpperCase() == 'BUSINESS');
+        } catch (_) {}
+      }
+    }
+
+    if (!mounted) return;
+    await syncAuthenticatedAccountToApp(
+      context,
+      ref,
+      email: newEmail,
+      user: user,
+      accountTypeOverride: isBusiness ? 'BUSINESS' : null,
+    );
+
+    if (mounted) {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const HomeScreen()),
+        (route) => false,
       );
     }
   }

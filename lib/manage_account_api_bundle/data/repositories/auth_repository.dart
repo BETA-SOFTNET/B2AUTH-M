@@ -13,6 +13,7 @@ class AuthRepository {
 
   /// Authenticates the user and persists tokens.
   /// Returns the [UserModel] on success.
+  /// Throws [TwoFactorRequiredException] if 2FA is enabled on the account.
   /// Throws [ApiException] on failure.
   static Future<UserModel> login(String email, String password) async {
     final res = await ApiClient.post(
@@ -21,6 +22,75 @@ class AuthRepository {
       auth: false,
     );
     final data = res['data'] as Map<String, dynamic>? ?? res;
+    final status = data['status']?.toString().toUpperCase();
+    final tempToken = data['tempToken']?.toString() ?? '';
+
+    if (status == '2FA_REQUIRED' ||
+        data['twoFactorRequired'] == true ||
+        data['requires2fa'] == true) {
+      if (tempToken.isEmpty) {
+        throw const ApiException(
+          statusCode: 400,
+          message: 'Missing 2FA session token from server',
+        );
+      }
+      throw TwoFactorRequiredException(
+        tempToken: tempToken,
+        email: email,
+        message: res['message']?.toString() ?? 'Two-factor authentication required',
+      );
+    }
+
+    return _finalizeLoginResponse(data, email);
+  }
+
+  /// Verifies a 6-digit TOTP authenticator code or single-use backup recovery
+  /// code (`XXXX-XXXX`) for a 2FA-challenged login (`POST /api/auth/login/2fa`).
+  static Future<UserModel> verifyLogin2fa({
+    required String tempToken,
+    required String code,
+    required String email,
+  }) async {
+    final res = await ApiClient.post(
+      '/api/auth/login/2fa',
+      body: {'tempToken': tempToken, 'code': code.trim()},
+      auth: false,
+    );
+    final data = res['data'] as Map<String, dynamic>? ?? res;
+    return _finalizeLoginResponse(data, email);
+  }
+
+  /// Sends a 2FA recovery OTP to the user's email
+  /// (`POST /api/auth/login/2fa/send-otp`).
+  static Future<String> send2faRecoveryOtp({required String tempToken}) async {
+    final res = await ApiClient.post(
+      '/api/auth/login/2fa/send-otp',
+      body: {'tempToken': tempToken},
+      auth: false,
+    );
+    return res['message']?.toString() ?? 'Recovery code sent to your email';
+  }
+
+  /// Verifies the email recovery OTP and completes login
+  /// (`POST /api/auth/login/2fa/verify-otp`).
+  static Future<UserModel> verify2faRecoveryOtp({
+    required String tempToken,
+    required String otp,
+    required String email,
+  }) async {
+    final res = await ApiClient.post(
+      '/api/auth/login/2fa/verify-otp',
+      body: {'tempToken': tempToken, 'otp': otp.trim()},
+      auth: false,
+    );
+    final data = res['data'] as Map<String, dynamic>? ?? res;
+    return _finalizeLoginResponse(data, email);
+  }
+
+  static Future<UserModel> _finalizeLoginResponse(
+    Map<String, dynamic> data,
+    String email,
+  ) async {
     final accessToken = (data['accessToken'] ??
             data['token'] ??
             data['jwt'] ??

@@ -1,0 +1,370 @@
+# BNX Mail — Two-Factor Authentication (2FA) API Documentation
+
+**Source Reference:** Extracted strictly from `BNX-MAIL-BE` (`AuthController.java`, `TwoFactorController.java`, `TwoFactorService.java`, `SecurityConfig.java`, and `GlobalExceptionHandler.java`).
+
+---
+
+## Common Response Wrapper (`ApiResponse<T>`)
+
+All endpoints return `com.btctech.mailapp.dto.ApiResponse<T>`:
+
+```json
+{
+  "success": true,
+  "message": "Operation message",
+  "data": {},
+  "timestamp": 1735446229000,
+  "errorCode": "OPTIONAL_NON_NULL"
+}
+```
+
+---
+
+## Summary Table
+
+| Category | API Name | Method | Endpoint | Auth Required | Controller |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Login 2FA** | Login (2FA Trigger) | `POST` | `/api/auth/login` | No (`permitAll`) | `AuthController` |
+| **Login 2FA** | Verify 2FA / Recovery Code | `POST` | `/api/auth/login/2fa` | No (`permitAll`) | `AuthController` |
+| **Login 2FA** | Send 2FA Email Recovery OTP | `POST` | `/api/auth/login/2fa/send-otp` | No (`permitAll`) | `AuthController` |
+| **Login 2FA** | Verify 2FA Email Recovery OTP | `POST` | `/api/auth/login/2fa/verify-otp` | No (`permitAll`) | `AuthController` |
+| **2FA Setup** | Initiate 2FA Setup | `POST` | `/api/users/2fa/setup` | Yes (JWT) | `TwoFactorController` |
+| **2FA Setup** | Verify & Enable 2FA | `POST` | `/api/users/2fa/verify` | Yes (JWT) | `TwoFactorController` |
+| **2FA Setup** | Disable 2FA | `POST` | `/api/users/2fa/disable` | Yes (JWT) | `TwoFactorController` |
+| **2FA Setup** | Re-Enable Existing 2FA | `POST` | `/api/users/2fa/enable` | Yes (JWT) | `TwoFactorController` |
+| **Authenticator** | List Authenticator Accounts | `GET` | `/api/users/2fa/accounts` | Yes (JWT) | `TwoFactorController` |
+| **Authenticator** | Add Authenticator Account | `POST` | `/api/users/2fa/accounts` | Yes (JWT) | `TwoFactorController` |
+| **Authenticator** | Delete Authenticator Account | `DELETE` | `/api/users/2fa/accounts/{id}` | Yes (JWT) | `TwoFactorController` |
+
+---
+
+## 1. 2FA Login Flow APIs (`AuthController`)
+
+### 1.1 Login (Triggers 2FA Challenge)
+- **Meaning & Purpose:** Authenticates credentials. If 2FA is enabled on the account, returns a `2FA_REQUIRED` status and a short-lived `tempToken` instead of full access/refresh tokens.
+- **Endpoint:** `/api/auth/login`
+- **HTTP Method:** `POST`
+- **Authentication:** Not Required (`permitAll`)
+- **Request Headers:** `Content-Type: application/json`, optional `X-Forwarded-For`, `User-Agent`
+- **Request Body (`LoginRequest`, `@Valid`):**
+```json
+{
+  "email": "user@bnxmail.com",
+  "password": "********"
+}
+```
+- **Success Response (`200 OK` when 2FA is enabled):**
+```json
+{
+  "success": true,
+  "message": "Two-factor authentication required",
+  "data": {
+    "status": "2FA_REQUIRED",
+    "tempToken": "<jwt-temp-token>"
+  },
+  "timestamp": 1735446229000
+}
+```
+- **Error Responses:**
+  - `400 Bad Request`: Validation error or invalid credentials (`MailException`)
+  - `403 Forbidden`: Account suspended (`data: { "status": "ACCOUNT_SUSPENDED", "bannedEmail": "..." }`)
+  - `503 Service Unavailable`: Platform in maintenance mode
+  - `500 Internal Server Error`: `"Internal server error during login"`
+
+---
+
+### 1.2 Verify 2FA Code (Authenticator TOTP or Backup Recovery Code)
+- **Meaning & Purpose:** Verifies either a 6-digit TOTP code from an authenticator app or a single-use backup recovery code (`XXXX-XXXX`), and completes login by issuing `accessToken` and `refreshToken`.
+- **Endpoint:** `/api/auth/login/2fa`
+- **HTTP Method:** `POST`
+- **Authentication:** Not Required (`permitAll`)
+- **Request Headers:** `Content-Type: application/json`, optional `X-Forwarded-For`, `User-Agent`
+- **Request Body (`Map<String, String>`):**
+```json
+{
+  "tempToken": "<jwt-temp-token>",
+  "code": "123456"
+}
+```
+- **Success Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Login successful",
+  "data": {
+    "userId": 101,
+    "username": "ashwin123",
+    "firstName": "Ashwin",
+    "lastName": "Kumar",
+    "email": "user@bnxmail.com",
+    "role": "ROLE_USER",
+    "accountType": "PERSONAL",
+    "isPrimary": true,
+    "app_name": "BNX Mail",
+    "accessToken": "<jwt-access-token>",
+    "refreshToken": "<jwt-refresh-token>",
+    "accessTokenExpiresIn": 3600000,
+    "refreshTokenExpiresIn": 2592000000,
+    "profilePicture": null,
+    "profilePictureUrl": "/api/users/profile-picture/ashwin123",
+    "mailboxes": [
+      {
+        "emailId": 1,
+        "email": "user@bnxmail.com",
+        "isPrimary": true
+      }
+    ],
+    "isAutoUpgraded": false,
+    "onboarded": true,
+    "loginAt": "2026-12-29T09:53:49"
+  },
+  "timestamp": 1735446229000
+}
+```
+- **Error Responses:**
+  - `400 Bad Request`: `"Temporary token and verification code are required"` or `"Invalid 2FA code or recovery code"`
+  - `401 Unauthorized`: `"Invalid or expired 2FA session"` or `"Invalid 2FA challenge token"`
+  - `403 Forbidden`: `"Account suspended"`
+  - `404 Not Found`: `"User not found"`
+- **Backend Interaction:** `AuthController.verifyLogin2fa` → `TwoFactorService`, `AuthService`, `UserService`, `SessionService`, `JwtUtil` → `UserRepository`, `UserRecoveryCodeRepository`, `RefreshTokenRepository`, `UserSessionRepository`.
+
+---
+
+### 1.3 Send 2FA Recovery OTP to Email
+- **Meaning & Purpose:** Sends a recovery OTP to the user's email when the authenticator device and backup recovery codes are unavailable.
+- **Endpoint:** `/api/auth/login/2fa/send-otp`
+- **HTTP Method:** `POST`
+- **Authentication:** Not Required (`permitAll`)
+- **Request Headers:** `Content-Type: application/json`
+- **Request Body (`Map<String, String>`):**
+```json
+{
+  "tempToken": "<jwt-temp-token>"
+}
+```
+- **Success Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Recovery code sent to your email",
+  "data": null,
+  "timestamp": 1735446229000
+}
+```
+- **Error Responses:**
+  - `400 Bad Request`: `"Missing temporary token"` or `"Failed to send recovery code: ..."`
+  - `401 Unauthorized`: `"Invalid or expired 2FA session"`
+- **Backend Interaction:** `AuthController.send2faRecoveryOtp` → `AuthService`, `UserService`, `JwtUtil` → `UserRepository`, `PasswordResetTokenRepository`.
+
+---
+
+### 1.4 Verify 2FA Email Recovery OTP
+- **Meaning & Purpose:** Verifies the email recovery OTP and completes login, returning `accessToken` and `refreshToken`.
+- **Endpoint:** `/api/auth/login/2fa/verify-otp`
+- **HTTP Method:** `POST`
+- **Authentication:** Not Required (`permitAll`)
+- **Request Headers:** `Content-Type: application/json`, optional `X-Forwarded-For`, `User-Agent`
+- **Request Body (`Map<String, String>`):**
+```json
+{
+  "tempToken": "<jwt-temp-token>",
+  "otp": "123456"
+}
+```
+- **Success Response (`200 OK`):** `ApiResponse<LoginResponseData>` with `message: "Login successful via recovery"`.
+- **Error Responses:**
+  - `400 Bad Request`: `"Missing token or OTP"` or `"Verification failed: ..."`
+  - `401 Unauthorized`: `"Invalid or expired 2FA session"`
+  - `403 Forbidden`: `"Account suspended or unavailable"`
+- **Backend Interaction:** `AuthController.verify2faRecoveryOtp` → `AuthService`, `UserService`, `SessionService`, `JwtUtil` → `PasswordResetTokenRepository`, `UserRepository`, `RefreshTokenRepository`, `UserSessionRepository`.
+
+---
+
+## 2. 2FA Setup & Management APIs (`TwoFactorController`)
+
+All endpoints below require `Authorization: Bearer <accessToken>` (`SecurityConfig` `.anyRequest().authenticated()`).
+
+### 2.1 Initiate 2FA Setup
+- **Meaning & Purpose:** Generates (or returns existing) TOTP secret, QR code URL, and `otpauth://` URI for setting up an authenticator app.
+- **Endpoint:** `/api/users/2fa/setup`
+- **HTTP Method:** `POST`
+- **Authentication:** Required (`Authorization: Bearer <accessToken>`)
+- **Request Parameters (Query):** `refresh` (`boolean`, optional, default `false` — set `true` to regenerate secret)
+- **Request Body:** None
+- **Success Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "2FA setup initiated",
+  "data": {
+    "secret": "<base32-totp-secret>",
+    "qrCodeUrl": "https://...",
+    "otpauthUri": "otpauth://totp/..."
+  },
+  "timestamp": 1735446229000
+}
+```
+- **Error Responses:**
+  - `401 Unauthorized`: `"Unauthorized"`
+  - `500 Internal Server Error`: User not found
+- **Backend Interaction:** `TwoFactorController.initiateSetup` → `TwoFactorService` → `UserRepository`.
+
+---
+
+### 2.2 Verify & Enable 2FA
+- **Meaning & Purpose:** Verifies the first TOTP code from the user's authenticator app, enables 2FA on the account, and returns generated single-use backup recovery codes.
+- **Endpoint:** `/api/users/2fa/verify`
+- **HTTP Method:** `POST`
+- **Authentication:** Required (`Authorization: Bearer <accessToken>`)
+- **Request Headers:** `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
+- **Request Body (`Map<String, String>`):** Reads `"code"` (or fallback `"otp"`), and optional `"secret"`.
+```json
+{
+  "code": "123456"
+}
+```
+- **Success Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "2FA enabled successfully",
+  "data": {
+    "recoveryCodes": ["ABCD-1234", "EFGH-5678"],
+    "twoFactorEnabled": true
+  },
+  "timestamp": 1735446229000
+}
+```
+- **Error Responses:**
+  - `400 Bad Request`: `"Verification code is required"`, `"No pending 2FA setup found. Please initiate setup first."`, or `"Invalid verification code. Please try again."`
+  - `401 Unauthorized`: `"Unauthorized"`
+  - `500 Internal Server Error`: User not found
+- **Backend Interaction:** `TwoFactorController.verifyAndEnable` → `TwoFactorService` → `UserRepository`, `UserSettingsRepository`, `UserRecoveryCodeRepository`.
+
+---
+
+### 2.3 Disable 2FA
+- **Meaning & Purpose:** Disables 2FA after verifying either the user's account password or a valid 2FA/recovery code.
+- **Endpoint:** `/api/users/2fa/disable`
+- **HTTP Method:** `POST`
+- **Authentication:** Required (`Authorization: Bearer <accessToken>`)
+- **Request Headers:** `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
+- **Request Body (`Map<String, String>`, optional):** Provide `"password"` or `"code"`.
+```json
+{
+  "password": "********"
+}
+```
+- **Success Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "2FA disabled successfully",
+  "data": null,
+  "timestamp": 1735446229000
+}
+```
+- **Error Responses:**
+  - `400 Bad Request`: `"Invalid password or verification code"`
+  - `401 Unauthorized`: `"Unauthorized"`
+  - `500 Internal Server Error`: User not found
+- **Backend Interaction:** `TwoFactorController.disable2FA` → `TwoFactorService`, `PasswordEncoder` → `UserRepository`, `UserSettingsRepository`.
+
+---
+
+### 2.4 Re-Enable Existing 2FA
+- **Meaning & Purpose:** Re-enables 2FA for a user who already has a configured `twoFactorSecret`.
+- **Endpoint:** `/api/users/2fa/enable`
+- **HTTP Method:** `POST`
+- **Authentication:** Required (`Authorization: Bearer <accessToken>`)
+- **Request Body:** None
+- **Success Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "2FA enabled successfully",
+  "data": null,
+  "timestamp": 1735446229000
+}
+```
+- **Error Responses:**
+  - `400 Bad Request`: `"No 2FA setup found. Please set up 2FA first."`
+  - `401 Unauthorized`: `"Unauthorized"`
+  - `500 Internal Server Error`: User not found
+- **Backend Interaction:** `TwoFactorController.enable2FA` → `UserRepository`, `UserSettingsRepository`.
+
+---
+
+### 2.5 List Authenticator Accounts
+- **Meaning & Purpose:** Retrieves the user's saved authenticator accounts (without exposing `secretKey`).
+- **Endpoint:** `/api/users/2fa/accounts`
+- **HTTP Method:** `GET`
+- **Authentication:** Required (`Authorization: Bearer <accessToken>`)
+- **Request Body:** None
+- **Success Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Authenticator accounts retrieved",
+  "data": [
+    {
+      "id": 1,
+      "accountName": "Work",
+      "createdAt": "2026-12-29T09:53:49"
+    }
+  ],
+  "timestamp": 1735446229000
+}
+```
+- **Error Responses:** `401 Unauthorized`, `500 Internal Server Error` (user not found).
+- **Backend Interaction:** `TwoFactorController.getAuthenticatorAccounts` → `AuthenticatorAccountRepository`, `UserRepository`.
+
+---
+
+### 2.6 Add Authenticator Account
+- **Meaning & Purpose:** Saves a named authenticator account secret for the user.
+- **Endpoint:** `/api/users/2fa/accounts`
+- **HTTP Method:** `POST`
+- **Authentication:** Required (`Authorization: Bearer <accessToken>`)
+- **Request Headers:** `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
+- **Request Body (`Map<String, String>`):**
+```json
+{
+  "name": "Work",
+  "secret": "<base32-secret>"
+}
+```
+- **Success Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Account added successfully",
+  "data": null,
+  "timestamp": 1735446229000
+}
+```
+- **Error Responses:** `401 Unauthorized`, `500 Internal Server Error` (user not found).
+- **Backend Interaction:** `TwoFactorController.addAuthenticatorAccount` → `AuthenticatorAccountRepository`, `UserRepository`.
+
+---
+
+### 2.7 Delete Authenticator Account
+- **Meaning & Purpose:** Deletes a saved authenticator account owned by the authenticated user.
+- **Endpoint:** `/api/users/2fa/accounts/{id}`
+- **HTTP Method:** `DELETE`
+- **Authentication:** Required (`Authorization: Bearer <accessToken>`)
+- **Request Parameters (Path):** `id` (`Long`, required)
+- **Success Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Account deleted successfully",
+  "data": null,
+  "timestamp": 1735446229000
+}
+```
+- **Error Responses:**
+  - `401 Unauthorized`: `"Unauthorized"`
+  - `403 Forbidden`: `"Forbidden"` (account belongs to another user)
+  - `500 Internal Server Error`: User or account not found
+- **Backend Interaction:** `TwoFactorController.deleteAuthenticatorAccount` → `AuthenticatorAccountRepository`, `UserRepository`.
