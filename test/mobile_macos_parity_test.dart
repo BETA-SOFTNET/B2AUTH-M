@@ -151,7 +151,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('HomeScreen preserves outer top header & bottom bar with Dashboard, Security, Settings tabs', (tester) async {
+  testWidgets('HomeScreen preserves outer top header & bottom bar with Dashboard, Security, Profile tabs and opens Settings from Profile', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     PlatformUtils.debugOverrideMobile = true;
@@ -191,11 +191,12 @@ void main() {
     expect(find.byIcon(Icons.notifications), findsNothing);
     expect(find.byTooltip('Dashboard'), findsOneWidget);
     expect(find.byTooltip('Security'), findsOneWidget);
-    expect(find.byTooltip('Settings'), findsOneWidget);
+    expect(find.byTooltip('Profile'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsNothing);
     expect(tester.getSize(find.byTooltip('Dashboard')).height, lessThanOrEqualTo(60));
     expect(find.text('Dashboard'), findsNothing);
     expect(find.text('Security'), findsNothing);
-    expect(find.text('Settings'), findsNothing);
+    expect(find.text('Profile'), findsNothing);
     expect(find.text('MFA'), findsNothing);
     expect(find.text('Admin'), findsOneWidget);
 
@@ -204,9 +205,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Security Dashboard'), findsOneWidget);
 
-    // Switch to Settings tab
-    await tester.tap(find.byTooltip('Settings'));
+    // Switch to Profile tab
+    await tester.tap(find.byTooltip('Profile'));
     await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Manage Account'), findsOneWidget);
+    expect(find.text('Add another account'), findsOneWidget);
+    expect(find.text('Sign out of this account'), findsOneWidget);
+    expect(find.text('Sign out of all accounts'), findsOneWidget);
+
+    // Tapping Settings icon inside Profile opens Settings as a separate page
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
     expect(find.text('Account Settings'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

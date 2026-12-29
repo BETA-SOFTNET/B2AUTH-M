@@ -4,7 +4,7 @@ import '../services/local_storage_service.dart';
 class SettingsProvider with ChangeNotifier {
   bool _appLockEnabled = false;
   ThemeMode _themeMode = ThemeMode.system;
-  Color _accentColor = const Color(0xFF6366F1);
+  Color _accentColor = const Color(0xFF350DB8);
   int _authTimeoutSeconds = 60;
 
   // Integrations Settings

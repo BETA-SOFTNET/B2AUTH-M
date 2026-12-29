@@ -127,7 +127,7 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
                       imageUrl: selectedUser.effectiveAvatarUrl ?? selectedUser.avatarUrl,
                       imagePath: selectedUser.profileImagePath,
                       size: 44,
-                      backgroundColor: selectedUser.isBusiness ? const Color(0xFF3B82F6) : const Color(0xFF6B46C1),
+                      backgroundColor: selectedUser.isBusiness ? const Color(0xFF350DB8) : const Color(0xFF6B46C1),
                     ),
                     const SizedBox(width: 16),
                     Expanded(
@@ -401,7 +401,7 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
   ) {
     final bool isCurrent = acc.id == selectedUser.id;
     final bool isBusiness = acc.isBusiness;
-    final Color avatarBg = isBusiness ? const Color(0xFF3B82F6) : const Color(0xFF6B46C1);
+    final Color avatarBg = isBusiness ? const Color(0xFF350DB8) : const Color(0xFF6B46C1);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),

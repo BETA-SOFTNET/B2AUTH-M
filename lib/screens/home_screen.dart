@@ -9,8 +9,8 @@ import '../core/providers/account_provider.dart';
 import '../core/services/local_storage_service.dart';
 import 'auth/login_screen.dart';
 import 'dashboard/dashboard_page.dart';
+import 'profile/profile_page.dart';
 import 'security/security_page.dart';
-import 'settings/settings_page.dart';
 import '../core/utils/platform_utils.dart';
 import '../macos/screens/macos_home_shell.dart';
 import '../macos/theme/macos_theme.dart';
@@ -87,7 +87,7 @@ class _HomeScreenState extends State<HomeScreen> {
       SecurityPage(
         onSwitchTab: (index) => setState(() => _selectedIndex = index),
       ),
-      SettingsPage(
+      ProfilePage(
         onSwitchTab: (index) => setState(() => _selectedIndex = index),
       ),
     ];
@@ -100,10 +100,11 @@ class _HomeScreenState extends State<HomeScreen> {
           ? _buildMobileLeftSidebarDrawer(settings.accentColor)
           : null,
       body: SafeArea(
+        top: _selectedIndex != 2,
         bottom: false,
         child: Column(
           children: [
-            _buildTopBar(settings.accentColor),
+            if (_selectedIndex != 2) _buildTopBar(settings.accentColor),
             Expanded(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
@@ -210,7 +211,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? const Color(0xFFEEF4FF)
+                                  ? const Color(0xFFF3F0FF)
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -229,7 +230,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     item.icon,
                                     size: 18,
                                     color: isSelected
-                                        ? const Color(0xFF2563EB)
+                                        ? const Color(0xFF350DB8)
                                         : const Color(0xFF475569),
                                   ),
                                 ),
@@ -244,7 +245,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           ? FontWeight.w700
                                           : FontWeight.w600,
                                       color: isSelected
-                                          ? const Color(0xFF2563EB)
+                                          ? const Color(0xFF350DB8)
                                           : const Color(0xFF0F172A),
                                     ),
                                   ),
@@ -390,50 +391,56 @@ class _HomeScreenState extends State<HomeScreen> {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        child: Container(
-          height: 60,
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(36),
-            border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF0F172A).withValues(alpha: 0.10),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 236,
+              height: 58,
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(36),
+                border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF0F172A).withValues(alpha: 0.10),
+                    blurRadius: 24,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: _buildNavItem(
-                  0,
-                  Icons.dashboard_outlined,
-                  Icons.dashboard_rounded,
-                  'Dashboard',
-                ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _buildNavItem(
+                      0,
+                      Icons.dashboard_outlined,
+                      Icons.dashboard_rounded,
+                      'Dashboard',
+                    ),
+                  ),
+                  Expanded(
+                    child: _buildNavItem(
+                      1,
+                      Icons.vpn_key_outlined,
+                      Icons.vpn_key_rounded,
+                      'Security',
+                    ),
+                  ),
+                  Expanded(
+                    child: _buildNavItem(
+                      2,
+                      Icons.person_outline_rounded,
+                      Icons.person_rounded,
+                      'Profile',
+                    ),
+                  ),
+                ],
               ),
-              Expanded(
-                child: _buildNavItem(
-                  1,
-                  Icons.vpn_key_outlined,
-                  Icons.vpn_key_rounded,
-                  'Security',
-                ),
-              ),
-              Expanded(
-                child: _buildNavItem(
-                  2,
-                  Icons.settings_outlined,
-                  Icons.settings_rounded,
-                  'Settings',
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -446,7 +453,7 @@ class _HomeScreenState extends State<HomeScreen> {
     String label,
   ) {
     final bool isSelected = _selectedIndex == index;
-    const Color activeBlue = Color(0xFF1A73E8);
+    const Color activeHighlight = Color(0xFF350DB8);
     const Color inactiveGrey = Color(0xFF64748B);
 
     return Tooltip(
@@ -460,7 +467,7 @@ class _HomeScreenState extends State<HomeScreen> {
             duration: const Duration(milliseconds: 180),
             height: 46,
             decoration: BoxDecoration(
-              color: isSelected ? activeBlue : Colors.transparent,
+              color: isSelected ? activeHighlight : Colors.transparent,
               borderRadius: BorderRadius.circular(30),
             ),
             child: Center(

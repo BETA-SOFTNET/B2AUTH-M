@@ -491,7 +491,7 @@ class _MethodTabButton extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: isSelected
               ? const LinearGradient(
-                  colors: [Color(0xFF4F46E5), Color(0xFF2563EB)],
+                  colors: [Color(0xFF350DB8), Color(0xFF5B35D5)],
                 )
               : null,
           color: isSelected ? null : Colors.transparent,

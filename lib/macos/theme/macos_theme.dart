@@ -2,18 +2,18 @@ import 'package:flutter/material.dart';
 
 /// Design tokens and typography matching the exact macOS desktop designs in the specification screenshots.
 class MacOsTheme {
-  // Brand & Primary Blues
-  static const Color brandBlue = Color(0xFF1D68EE);
-  static const Color primaryBlue = Color(0xFF2563EB);
-  static const Color primaryBlueHover = Color(0xFF1D4ED8);
-  static const Color primaryBlueLight = Color(0xFFEFF6FF);
-  static const Color primaryBlueBorder = Color(0xFFDBEAFE);
+  // Brand & Primary Accent (#350DB8)
+  static const Color brandBlue = Color(0xFF350DB8);
+  static const Color primaryBlue = Color(0xFF350DB8);
+  static const Color primaryBlueHover = Color(0xFF28098F);
+  static const Color primaryBlueLight = Color(0xFFF3F0FF);
+  static const Color primaryBlueBorder = Color(0xFFDCD3FC);
 
   // Neutral Colors
   static const Color background = Color(0xFFF9FAFB);
   static const Color surface = Color(0xFFFFFFFF);
   static const Color pillBackground = Color(0xFFF2F4F7);
-  static const Color inputBackground = Color(0xFFF0F5FF);
+  static const Color inputBackground = Color(0xFFF5F3FF);
   static const Color border = Color(0xFFEAECF0);
   static const Color borderSubtle = Color(0xFFF2F4F7);
 

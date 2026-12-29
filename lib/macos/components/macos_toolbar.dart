@@ -64,7 +64,7 @@ class MacOsToolbar extends StatelessWidget {
                         imagePath: user?.profileImagePath,
                         size: 58,
                         backgroundColor: user?.isBusiness == true
-                            ? const Color(0xFF3B82F6)
+                            ? const Color(0xFF350DB8)
                             : const Color(0xFF6B46C1),
                       ),
                       const SizedBox(height: 12),
@@ -242,7 +242,7 @@ class MacOsToolbar extends StatelessWidget {
                                             imagePath: otherAcc.profileImagePath,
                                             size: 32,
                                             backgroundColor: otherAcc.isBusiness
-                                                ? const Color(0xFF3B82F6)
+                                                ? const Color(0xFF350DB8)
                                                 : const Color(0xFF6B46C1),
                                           ),
                                           const SizedBox(width: 10),
