@@ -9,6 +9,7 @@ class B2AuthLogoImage extends StatelessWidget {
   final Color fallbackColor;
   final double fallbackIconSize;
   final BoxFit fit;
+  final double innerScale;
   final WidgetBuilder? fallbackBuilder;
 
   const B2AuthLogoImage({
@@ -17,27 +18,35 @@ class B2AuthLogoImage extends StatelessWidget {
     this.fallbackColor = AppColors.primary,
     this.fallbackIconSize = 24,
     this.fit = BoxFit.cover,
+    this.innerScale = 0.82,
     this.fallbackBuilder,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: padding,
-      child: Image.asset(
-        'assets/B2Auth_withbackground.png',
-        fit: fit,
-        filterQuality: FilterQuality.high,
-        errorBuilder: (context, error, stackTrace) {
-          if (fallbackBuilder != null) {
-            return fallbackBuilder!(context);
-          }
-          return Icon(
-            Icons.shield_outlined,
-            color: fallbackColor,
-            size: fallbackIconSize,
-          );
-        },
+    return ColoredBox(
+      color: const Color(0xFFECE6FD),
+      child: Padding(
+        padding: padding,
+        child: FractionallySizedBox(
+          widthFactor: innerScale,
+          heightFactor: innerScale,
+          child: Image.asset(
+            'assets/B2Auth_withbackground.png',
+            fit: fit,
+            filterQuality: FilterQuality.high,
+            errorBuilder: (context, error, stackTrace) {
+              if (fallbackBuilder != null) {
+                return fallbackBuilder!(context);
+              }
+              return Icon(
+                Icons.shield_outlined,
+                color: fallbackColor,
+                size: fallbackIconSize,
+              );
+            },
+          ),
+        ),
       ),
     );
   }

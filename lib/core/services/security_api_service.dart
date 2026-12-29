@@ -80,6 +80,19 @@ class SecurityApiService {
     );
   }
 
+  /// Delete a Cloud Authenticator 2FA account.
+  /// Endpoint: DELETE https://api.bnxmail.com/api/users/2fa/accounts/{accountId}
+  Future<ApiResponse> delete2FaAccount({
+    required String accessToken,
+    required String accountId,
+  }) async {
+    final url = '${ApiConstants.twoFaAccounts}/$accountId';
+    return await ApiClient.delete(
+      url,
+      token: accessToken,
+    );
+  }
+
   /// Setup 2FA: returns secret key and QR code data.
   /// Endpoint: POST https://api.bnxmail.com/api/users/2fa/setup
   Future<ApiResponse> setup2Fa(String accessToken) async {

@@ -3,7 +3,7 @@
     "short_name": "b2auth",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#EFEFFF",
+    "background_color": "#ECE6FD",
     "theme_color": "#2563EB",
     "description": "A new Flutter project.",
     "orientation": "portrait-primary",

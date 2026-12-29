@@ -5,6 +5,8 @@ import 'package:b2auth/core/providers/account_provider.dart';
 import 'package:b2auth/core/providers/security_provider.dart';
 import 'package:b2auth/core/services/local_storage_service.dart';
 import 'package:b2auth/core/theme/app_theme.dart';
+import 'package:b2auth/core/utils/platform_utils.dart';
+import 'package:b2auth/core/utils/user_agent_parser.dart';
 import 'package:b2auth/macos/screens/macos_security_view.dart';
 import 'package:b2auth/screens/auth/notifiers/auth_notifier.dart';
 import 'package:b2auth/screens/security/security_page.dart';
@@ -741,6 +743,238 @@ void main() {
       expect(find.text('Cliks Business'), findsOneWidget);
       expect(find.text('Pixel 8 Pro'), findsNothing);
       expect(find.text('BNX Mail'), findsNothing);
+    },
+  );
+
+  test('UserAgentParser extracts OS/device and browser names like web UI', () {
+    const macChromeUa =
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36';
+    const winChromeUa =
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36';
+    const dartUa = 'Dart/3.13 (dart:io)';
+
+    expect(UserAgentParser.parseDeviceName(macChromeUa), 'MacBook');
+    expect(UserAgentParser.parseBrowserName(macChromeUa), 'Chrome');
+    expect(
+      UserAgentParser.formatBrowserOnDevice(macChromeUa),
+      'Chrome on MacBook',
+    );
+
+    expect(UserAgentParser.parseDeviceName(winChromeUa), 'Windows PC');
+    expect(UserAgentParser.parseBrowserName(winChromeUa), 'Chrome');
+    expect(
+      UserAgentParser.formatBrowserOnDevice(winChromeUa),
+      'Chrome on Windows PC',
+    );
+
+    expect(UserAgentParser.parseDeviceName(dartUa), 'Unknown Device');
+    expect(UserAgentParser.parseBrowserName(dartUa), 'Web Browser');
+  });
+
+  testWidgets(
+    'MacOsSecurityView parses raw userAgent into OS/device and browser in Active Sessions',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await LocalStorageService.init();
+      PlatformUtils.debugOverrideMobile = true;
+      addTearDown(() {
+        PlatformUtils.debugOverrideMobile = null;
+        ApiClient.debugClientFactory = null;
+      });
+
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      ApiClient.debugClientFactory = () => MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/auth/sessions') && request.method == 'GET') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': [
+                {
+                  'id': 's_mac',
+                  'ipAddress': '122.167.158.216',
+                  'userAgent':
+                      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
+                },
+                {
+                  'id': 's_win',
+                  'ipAddress': '122.167.158.216',
+                  'userAgent':
+                      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
+                },
+                {
+                  'id': 's_dart',
+                  'ipAddress': '157.51.141.55',
+                  'userAgent': 'Dart/3.13 (dart:io)',
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (path.endsWith('/auth/sessions/external') &&
+            request.method == 'GET') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': [
+                {
+                  'id': 'e_cliks',
+                  'appName': 'Cliks',
+                  'ipAddress': '122.167.158.95',
+                  'userAgent':
+                      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response(jsonEncode({'success': true, 'data': []}), 200);
+      });
+
+      final acc = UserAccount(
+        id: 'acc_ua_test',
+        name: 'Ravi Kumar',
+        displayName: 'Ravi Kumar',
+        username: 'ravi',
+        email: 'ravi@bnxmail.com',
+        avatarLetter: 'R',
+        createdAt: DateTime.now(),
+        lastUsed: DateTime.now(),
+        type: AccountType.personal,
+        isPrimary: true,
+        token: 'jwt_ua_test',
+      );
+      final accountProvider = AccountProvider();
+      accountProvider.addAccount(acc);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: accountProvider),
+            ChangeNotifierProvider(create: (_) => AuthNotifier()),
+            ChangeNotifierProvider(create: (_) => SecurityProvider()),
+          ],
+          child: const MaterialApp(home: Scaffold(body: SecurityPage())),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('MacBook'), findsOneWidget);
+      expect(find.text('Windows PC'), findsOneWidget);
+      expect(find.text('Unknown Device'), findsOneWidget);
+      expect(find.text('122.167.158.216 • Chrome'), findsNWidgets(2));
+      expect(find.text('157.51.141.55 • Web Browser'), findsOneWidget);
+      expect(
+        find.text('122.167.158.95 • Chrome on Windows PC'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'MacOsSecurityView deletes Cloud Authenticator account via DELETE /users/2fa/accounts/{id} and refreshes list',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await LocalStorageService.init();
+      PlatformUtils.debugOverrideMobile = true;
+      addTearDown(() {
+        PlatformUtils.debugOverrideMobile = null;
+        ApiClient.debugClientFactory = null;
+      });
+
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      bool deletedOnServer = false;
+      String? deletedPath;
+
+      ApiClient.debugClientFactory = () => MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/users/2fa/accounts') && request.method == 'GET') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': deletedOnServer
+                  ? []
+                  : [
+                      {
+                        'id': 30,
+                        'accountName': 'BNX Auth (chandran123@bnxmail.com)',
+                      },
+                    ],
+            }),
+            200,
+          );
+        }
+        if (path.endsWith('/users/2fa/accounts/30') &&
+            request.method == 'DELETE') {
+          deletedOnServer = true;
+          deletedPath = path;
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'message': 'Account deleted successfully',
+              'data': null,
+              'timestamp': 1798524954293,
+            }),
+            200,
+          );
+        }
+        return http.Response(jsonEncode({'success': true, 'data': []}), 200);
+      });
+
+      final acc = UserAccount(
+        id: 'acc_del_2fa',
+        name: 'Chandran',
+        displayName: 'Chandran',
+        username: 'chandran123',
+        email: 'chandran123@bnxmail.com',
+        avatarLetter: 'C',
+        createdAt: DateTime.now(),
+        lastUsed: DateTime.now(),
+        type: AccountType.personal,
+        isPrimary: true,
+        token: 'jwt_del_test',
+      );
+      final accountProvider = AccountProvider();
+      accountProvider.addAccount(acc);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: accountProvider),
+            ChangeNotifierProvider(create: (_) => AuthNotifier()),
+            ChangeNotifierProvider(create: (_) => SecurityProvider()),
+          ],
+          child: const MaterialApp(home: Scaffold(body: SecurityPage())),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('BNX Auth (chandran123@bnxmail.com)'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Delete Authenticator Account'), findsOneWidget);
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      expect(deletedOnServer, isTrue);
+      expect(deletedPath, endsWith('/users/2fa/accounts/30'));
+      expect(find.text('BNX Auth (chandran123@bnxmail.com)'), findsNothing);
+      expect(find.text('No authenticator accounts synced.'), findsOneWidget);
     },
   );
 }

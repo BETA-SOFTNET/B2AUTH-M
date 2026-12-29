@@ -8,6 +8,7 @@ import '../../core/services/security_api_service.dart';
 import '../../core/services/user_profile_api_service.dart';
 import '../../core/services/local_storage_service.dart';
 import '../../core/utils/platform_utils.dart';
+import '../../core/utils/user_agent_parser.dart';
 import '../../screens/auth/notifiers/auth_notifier.dart';
 import '../../widgets/app_logo_badge.dart';
 import '../../widgets/disable_2fa_dialog.dart';
@@ -30,6 +31,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
   List<dynamic> _authAccounts = [];
   final Set<String> _terminatingDeviceIds = {};
   final Set<String> _terminatingExternalIds = {};
+  final Set<String> _deletingAuthAccountIds = {};
   bool _isLoadingSessions = false;
   bool _isLoadingApps = false;
   bool _showAllSessions = false;
@@ -72,6 +74,36 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
       if (raw['data'] is List) return raw['data'] as List;
     }
     return const [];
+  }
+
+  static String? _firstNonEmpty(List<dynamic> candidates) {
+    for (final c in candidates) {
+      final s = c?.toString().trim() ?? '';
+      if (s.isNotEmpty) return s;
+    }
+    return null;
+  }
+
+  static String _authAccountId(dynamic acc) {
+    if (acc is Map) {
+      return _firstNonEmpty([
+            acc['id'],
+            acc['_id'],
+            acc['accountId'],
+          ]) ??
+          '';
+    }
+    return '';
+  }
+
+  static IconData _sessionDeviceIcon(String deviceName) {
+    final lower = deviceName.toLowerCase();
+    if (lower.contains('windows')) return Icons.window_rounded;
+    if (lower.contains('iphone') || lower.contains('android')) {
+      return Icons.smartphone_rounded;
+    }
+    if (lower.contains('ipad')) return Icons.tablet_mac_rounded;
+    return Icons.computer_rounded;
   }
 
   String _resolveAccessToken() {
@@ -129,19 +161,26 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
         );
         setState(() {
           _devices = sessionList.whereType<Map>().map<Map<String, dynamic>>((s) {
+            final String ua = s['userAgent']?.toString().trim() ?? '';
+            final String? explicitDevice = _firstNonEmpty([
+              s['deviceInfo'],
+              s['deviceName'],
+              s['device'],
+              s['os'],
+              s['platform'],
+            ]);
             final String deviceInfo =
-                s['deviceInfo']?.toString() ??
-                s['deviceName']?.toString() ??
-                s['device']?.toString() ??
-                s['os']?.toString() ??
-                s['platform']?.toString() ??
-                'Unknown Device';
+                (explicitDevice != null &&
+                    explicitDevice.toLowerCase() != 'unknown' &&
+                    explicitDevice.toLowerCase() != 'unknown device')
+                ? explicitDevice
+                : UserAgentParser.parseDeviceName(ua);
+
             final String ip =
                 s['ipAddress']?.toString() ?? s['ip']?.toString() ?? '';
+            final String? explicitBrowser = _firstNonEmpty([s['browser']]);
             final String browser =
-                s['browser']?.toString() ??
-                s['userAgent']?.toString() ??
-                '';
+                explicitBrowser ?? UserAgentParser.parseBrowserName(ua);
             final String location = s['location']?.toString() ?? '';
             final parts = <String>[
               if (ip.isNotEmpty) ip,
@@ -185,11 +224,13 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                 'External App';
             final String ip =
                 e['ipAddress']?.toString() ?? e['ip']?.toString() ?? '';
+            final String ua = e['userAgent']?.toString().trim() ?? '';
+            final String? explicitBrowser = _firstNonEmpty([
+              e['browser'],
+              e['os'],
+            ]);
             final String browser =
-                e['browser']?.toString() ??
-                e['userAgent']?.toString() ??
-                e['os']?.toString() ??
-                '';
+                explicitBrowser ?? UserAgentParser.formatBrowserOnDevice(ua);
             final parts = <String>[
               if (ip.isNotEmpty) ip,
               if (browser.isNotEmpty) browser,
@@ -646,17 +687,112 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
     return true;
   }
 
-  void _removeAuthenticatorAccount(String id) {
-    setState(() {
-      _authAccounts = _authAccounts
-          .where((a) => !(a is Map && a['id'] == id))
-          .toList();
-    });
-    LocalStorageService.setString(
-      _authenticatorCacheKey(),
-      jsonEncode(_authAccounts),
+  Future<void> _removeAuthenticatorAccount(String id, {String? name}) async {
+    if (id.isEmpty) {
+      debugPrint('Cannot delete authenticator account: missing account id');
+      _showFeedback('Unable to delete: missing authenticator account ID.');
+      return;
+    }
+    if (_deletingAuthAccountIds.contains(id)) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        title: const Text(
+          'Delete Authenticator Account',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        content: Text(
+          name != null && name.isNotEmpty
+              ? 'Are you sure you want to delete "$name"?'
+              : 'Are you sure you want to delete this authenticator account?',
+          style: const TextStyle(fontSize: 13.5, color: MacOsTheme.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
     );
-    _showFeedback('Authenticator account removed.');
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _deletingAuthAccountIds.add(id));
+    try {
+      final token = _resolveAccessToken();
+      if (token.isEmpty) {
+        _showFeedback('Session expired. Please sign in again.');
+        return;
+      }
+
+      final res = await _securityApiService.delete2FaAccount(
+        accessToken: token,
+        accountId: id,
+      );
+
+      if (!mounted) return;
+      if (!res.success) {
+        _showFeedback(
+          res.message.isNotEmpty
+              ? res.message
+              : 'Failed to delete authenticator account (${res.statusCode})',
+        );
+        return;
+      }
+
+      final refreshed = await _securityApiService.fetch2FaAccounts(token);
+      if (!mounted) return;
+
+      setState(() {
+        if (refreshed.success) {
+          final refreshedList = _extractList(
+            refreshed.data,
+            const ['accounts', 'twoFaAccounts', 'data', 'items'],
+          );
+          _authAccounts = refreshedList
+              .where((a) => _authAccountId(a) != id)
+              .toList();
+        } else {
+          _authAccounts = _authAccounts
+              .where((a) => _authAccountId(a) != id)
+              .toList();
+        }
+      });
+
+      LocalStorageService.setString(
+        _authenticatorCacheKey(),
+        jsonEncode(_authAccounts),
+      );
+      _showFeedback(
+        res.message.isNotEmpty ? res.message : 'Account deleted successfully',
+      );
+    } catch (e) {
+      debugPrint('Delete authenticator account error: $e');
+      if (mounted) {
+        _showFeedback('Failed to delete authenticator account.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _deletingAuthAccountIds.remove(id));
+      } else {
+        _deletingAuthAccountIds.remove(id);
+      }
+    }
   }
 
   void _showAddAuthenticatorModal() {
@@ -1637,7 +1773,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                                     ? acc['name'].toString()
                                     : 'Cloud Authenticator'))
                         : acc.toString();
-                    final id = acc is Map ? (acc['id']?.toString() ?? '') : '';
+                    final id = _authAccountId(acc);
                     final code = acc is Map ? acc['code']?.toString() : null;
                     final accountTag = acc is Map
                         ? (acc['account']?.toString() ??
@@ -1698,15 +1834,31 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                             ),
                             const SizedBox(width: 8),
                             TextButton.icon(
-                              onPressed: () => _removeAuthenticatorAccount(id),
-                              icon: const Icon(
-                                Icons.delete_outline_rounded,
-                                size: 13,
-                                color: Color(0xFFDC2626),
-                              ),
-                              label: const Text(
-                                'Remove',
-                                style: TextStyle(
+                              onPressed: _deletingAuthAccountIds.contains(id)
+                                  ? null
+                                  : () => _removeAuthenticatorAccount(
+                                        id,
+                                        name: name,
+                                      ),
+                              icon: _deletingAuthAccountIds.contains(id)
+                                  ? const SizedBox(
+                                      width: 13,
+                                      height: 13,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 1.8,
+                                        color: Color(0xFFDC2626),
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.delete_outline_rounded,
+                                      size: 13,
+                                      color: Color(0xFFDC2626),
+                                    ),
+                              label: Text(
+                                _deletingAuthAccountIds.contains(id)
+                                    ? 'Removing...'
+                                    : 'Remove',
+                                style: const TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
                                   color: Color(0xFFDC2626),
@@ -1824,8 +1976,10 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                                           color: Color(0xFFF0F4FE),
                                           shape: BoxShape.circle,
                                         ),
-                                        child: const Icon(
-                                          Icons.computer_rounded,
+                                        child: Icon(
+                                          _sessionDeviceIcon(
+                                            dev['name']?.toString() ?? '',
+                                          ),
                                           color: MacOsTheme.brandBlue,
                                           size: 18,
                                         ),

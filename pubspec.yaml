@@ -42,28 +42,28 @@ dev_dependencies:
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
-  image_path: "assets/B2Auth_withbackground.png"
-  image_path_android: "assets/B2Auth_withbackground.png"
-  adaptive_icon_background: "#EFEFFF"
-  adaptive_icon_foreground: "assets/B2Auth_withbackground.png"
-  image_path_ios: "assets/B2Auth_withbackground.png"
+  image_path: "assets/b2auth_desktop_padded_1024.png"
+  image_path_android: "assets/b2auth_adaptive_padded_1024.png"
+  adaptive_icon_background: "#ECE6FD"
+  adaptive_icon_foreground: "assets/b2auth_adaptive_padded_1024.png"
+  image_path_ios: "assets/b2auth_desktop_padded_1024.png"
   min_sdk_android: 21
   remove_alpha_ios: true
   macos:
     generate: true
-    image_path: "assets/B2Auth_withbackground.png"
+    image_path: "assets/b2auth_desktop_padded_1024.png"
   web:
     generate: true
-    image_path: "assets/B2Auth_withbackground.png"
-    background_color: "#EFEFFF"
+    image_path: "assets/b2auth_desktop_padded_1024.png"
+    background_color: "#ECE6FD"
     theme_color: "#2563EB"
   windows:
     generate: true
-    image_path: "assets/B2Auth_withbackground.png"
+    image_path: "assets/b2auth_desktop_padded_1024.png"
     icon_size: 256
   linux:
     generate: true
-    image_path: "assets/B2Auth_withbackground.png"
+    image_path: "assets/b2auth_desktop_padded_1024.png"
 
 flutter:
   uses-material-design: true
