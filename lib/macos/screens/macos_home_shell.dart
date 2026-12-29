@@ -157,6 +157,7 @@ class _MacOsHomeShellState extends State<MacOsHomeShell> {
                           ),
                           MacOsSettingsView(
                             key: ValueKey('sett_$activeId'),
+                            isActive: _selectedTabIndex == 2,
                           ),
                         ],
                       ),

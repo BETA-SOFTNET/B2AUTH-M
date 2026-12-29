@@ -180,7 +180,17 @@ class AccountProvider with ChangeNotifier {
       if (!identityVerified) {
         return;
       }
-      final recRes = await _profileApiService.fetchRecoveryOptions(accessToken: token);
+      final latestToken = (target.token != null && target.token!.isNotEmpty)
+          ? target.token!
+          : (LocalStorageService.getAccountToken(target.id) ??
+              LocalStorageService.getString('token_${target.id}') ??
+              LocalStorageService.getString(
+                'token_${target.email.trim().toLowerCase()}',
+              ) ??
+              token);
+      final recRes = await _profileApiService.fetchRecoveryOptions(
+        accessToken: latestToken,
+      );
       if (recRes.success && recRes.data is Map<String, dynamic>) {
         final recData = recRes.data as Map<String, dynamic>;
         final recEmail = recData['recoveryEmail']?.toString().trim() ?? '';

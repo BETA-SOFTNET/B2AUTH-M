@@ -10,7 +10,8 @@ import '../../widgets/b2auth_logo.dart';
 import '../../manage_account_api_bundle/screens/manage_account_screen.dart';
 
 class MacOsSettingsView extends StatefulWidget {
-  const MacOsSettingsView({super.key});
+  final bool isActive;
+  const MacOsSettingsView({super.key, this.isActive = true});
 
   @override
   State<MacOsSettingsView> createState() => _MacOsSettingsViewState();
@@ -18,6 +19,7 @@ class MacOsSettingsView extends StatefulWidget {
 
 class _MacOsSettingsViewState extends State<MacOsSettingsView> {
   bool _isEditingRecovery = false;
+  bool _isRefreshing = false;
   late TextEditingController _recoveryEmailController;
   late TextEditingController _recoveryPhoneController;
   String? _lastSyncedAccountKey;
@@ -30,6 +32,38 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _syncForSelectedAccountIfChanged();
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant MacOsSettingsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) {
+      _refreshSettingsFromApi();
+    }
+  }
+
+  Future<void> _refreshSettingsFromApi() async {
+    if (!mounted || _isRefreshing) return;
+    final accountProvider = context.read<AccountProvider>();
+    final user = accountProvider.selectedAccount;
+    if (user == null) return;
+    final token = _resolveAccessToken(user);
+    if (token.isEmpty) return;
+
+    setState(() => _isRefreshing = true);
+    try {
+      await accountProvider.fetchProfileFromApi(
+        token,
+        targetAccountId: user.id,
+      );
+      if (mounted) {
+        _syncControllersWithAccount(accountProvider.selectedAccount);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isRefreshing = false);
+      }
+    }
   }
 
   String _resolveAccessToken(UserAccount? user) {
@@ -176,11 +210,37 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
           icon: const Icon(Icons.manage_accounts_outlined, size: 16),
           label: const Text('Manage Account'),
           style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFF195BAC),
-            side: const BorderSide(color: Color(0xFF195BAC), width: 1.2),
+            foregroundColor: MacOsTheme.brandBlue,
+            side: const BorderSide(color: MacOsTheme.brandBlue, width: 1.2),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+
+        final refreshBtn = Tooltip(
+          message: 'Refresh Settings',
+          child: OutlinedButton.icon(
+            onPressed: _isRefreshing ? null : _refreshSettingsFromApi,
+            icon: _isRefreshing
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: MacOsTheme.brandBlue,
+                    ),
+                  )
+                : const Icon(Icons.refresh_rounded, size: 16),
+            label: Text(_isRefreshing ? 'Refreshing...' : 'Refresh'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: MacOsTheme.brandBlue,
+              side: const BorderSide(color: MacOsTheme.border, width: 1.2),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
           ),
         );
@@ -208,31 +268,46 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
           ],
         );
 
-        return SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            hPadding,
-            vPadding,
-            hPadding,
-            PlatformUtils.isMobile ? 96.0 : vPadding,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 1. Header with Manage Account Action Button (Responsive on narrow mobile)
-              if (isNarrowHeader) ...[
-                settingsHeaderText,
-                const SizedBox(height: 14),
-                manageAccountBtn,
-              ] else
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    const Expanded(child: settingsHeaderText),
-                    const SizedBox(width: 16),
-                    manageAccountBtn,
-                  ],
-                ),
+        return RefreshIndicator(
+          color: MacOsTheme.brandBlue,
+          onRefresh: _refreshSettingsFromApi,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              hPadding,
+              vPadding,
+              hPadding,
+              PlatformUtils.isMobile ? 96.0 : vPadding,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 1. Header with Manage Account & Refresh Action Buttons
+                if (isNarrowHeader) ...[
+                  settingsHeaderText,
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [manageAccountBtn, refreshBtn],
+                  ),
+                ] else
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      const Expanded(child: settingsHeaderText),
+                      const SizedBox(width: 16),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          refreshBtn,
+                          const SizedBox(width: 10),
+                          manageAccountBtn,
+                        ],
+                      ),
+                    ],
+                  ),
               const SizedBox(height: 24),
 
               // 2. Main Content Grid (Two Cards side by side or stacked)
@@ -266,6 +341,7 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
               ),
             ],
           ),
+        ),
         );
       },
     );
