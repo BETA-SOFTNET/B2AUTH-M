@@ -202,11 +202,16 @@ class _LegalDocumentsPageState extends State<LegalDocumentsPage> {
                 ),
                 SizedBox(width: isCompact ? 2 : 6),
                 SizedBox(
-                  width: isCompact ? 26 : 30,
-                  height: isCompact ? 26 : 30,
-                  child: const B2AuthLogoImage(
-                    fallbackColor: Color(0xFF2563EB),
-                    fallbackIconSize: 20,
+                  width: isCompact ? 22 : 26,
+                  height: isCompact ? 22 : 26,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: const B2AuthLogoImage(
+                      padding: EdgeInsets.zero,
+                      fit: BoxFit.cover,
+                      fallbackColor: Color(0xFF2563EB),
+                      fallbackIconSize: 18,
+                    ),
                   ),
                 ),
                 SizedBox(width: isCompact ? 6 : 8),

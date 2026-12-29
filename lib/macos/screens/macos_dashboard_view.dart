@@ -5,6 +5,7 @@ import '../../core/providers/account_provider.dart';
 import '../../core/models/user_account.dart';
 import '../../core/utils/platform_utils.dart';
 import '../../screens/auth/notifiers/auth_notifier.dart';
+import '../../widgets/b2auth_logo.dart';
 import '../../widgets/profile_avatar.dart';
 import '../../widgets/make_primary_dialogs.dart';
 import '../theme/macos_theme.dart';
@@ -41,7 +42,7 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
     final selectedUser = accountProvider.selectedAccount;
 
     if (selectedUser == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const B2AuthReloadView(message: 'Loading account...');
     }
 
     final rawAccounts = accountProvider.accounts;

@@ -6,6 +6,7 @@ import '../../core/models/user_account.dart';
 import '../../core/services/local_storage_service.dart';
 import '../../core/utils/platform_utils.dart';
 import '../theme/macos_theme.dart';
+import '../../widgets/b2auth_logo.dart';
 import '../../manage_account_api_bundle/screens/manage_account_screen.dart';
 
 class MacOsSettingsView extends StatefulWidget {
@@ -150,7 +151,7 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
     _syncControllersWithAccount(user);
 
     if (user == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const B2AuthReloadView(message: 'Loading account settings...');
     }
 
     return LayoutBuilder(

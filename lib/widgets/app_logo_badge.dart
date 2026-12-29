@@ -116,14 +116,15 @@ class AppLogoBadge extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: const Color(0xFFEFEFFF),
           shape: isCircular ? BoxShape.circle : BoxShape.rectangle,
           borderRadius: isCircular ? null : radius,
           border: Border.all(color: AppColors.border, width: 1),
         ),
         child: wrapFrame(
           B2AuthLogoImage(
-            padding: EdgeInsets.all(size * 0.12),
+            padding: EdgeInsets.zero,
+            fit: BoxFit.cover,
             fallbackBuilder: (_) => _buildFallback(
               'B',
               bg: const Color(0xFFEFF6FF),

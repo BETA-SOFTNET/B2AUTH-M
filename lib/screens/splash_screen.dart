@@ -178,53 +178,53 @@ class _SplashScreenState extends State<SplashScreen>
         ),
         child: SafeArea(
           child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, child) {
-                    return FadeTransition(
-                      opacity: _fadeAnimation,
-                      child: ScaleTransition(
-                        scale: _scaleAnimation,
-                        child: Container(
-                          width: 160,
-                          height: 160,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(36),
-                            border: Border.all(
-                              color: AppColors.primary.withValues(alpha: 0.12),
-                              width: 1.5,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.primary.withValues(
-                                  alpha: 0.15,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AnimatedBuilder(
+                    animation: _controller,
+                    builder: (context, child) {
+                      return FadeTransition(
+                        opacity: _fadeAnimation,
+                        child: ScaleTransition(
+                          scale: _scaleAnimation,
+                          child: Container(
+                            width: 132,
+                            height: 132,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEFEFFF),
+                              borderRadius: BorderRadius.circular(30),
+                              border: Border.all(
+                                color: AppColors.primary.withValues(alpha: 0.14),
+                                width: 1.5,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.primary.withValues(
+                                    alpha: 0.15,
+                                  ),
+                                  blurRadius: 25,
+                                  spreadRadius: 1,
+                                  offset: const Offset(0, 10),
                                 ),
-                                blurRadius: 25,
-                                spreadRadius: 1,
-                                offset: const Offset(0, 10),
-                              ),
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.04),
-                                blurRadius: 8,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(34),
-                            child: Container(
-                              color: Colors.white,
-                              padding: EdgeInsets.zero,
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.04),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(28),
                               child: B2AuthLogoImage(
-                                padding: const EdgeInsets.all(24),
+                                padding: EdgeInsets.zero,
+                                fit: BoxFit.cover,
                                 fallbackBuilder: (_) => const Center(
                                   child: Icon(
                                     Icons.shield_outlined,
-                                    size: 110,
+                                    size: 92,
                                     color: AppColors.primary,
                                   ),
                                 ),
@@ -232,10 +232,9 @@ class _SplashScreenState extends State<SplashScreen>
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  },
-                ),
+                      );
+                    },
+                  ),
                 const SizedBox(height: 36),
                 FadeTransition(
                   opacity: _fadeAnimation,
@@ -376,6 +375,7 @@ class _SplashScreenState extends State<SplashScreen>
                     ),
                   ),
               ],
+            ),
             ),
           ),
         ),

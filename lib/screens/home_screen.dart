@@ -150,12 +150,16 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Row(
                 children: [
                   SizedBox(
-                    width: 32,
-                    height: 32,
-                    child: B2AuthLogoImage(
-                      padding: EdgeInsets.zero,
-                      fallbackColor: accentColor,
-                      fallbackIconSize: 24,
+                    width: 28,
+                    height: 28,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(7),
+                      child: B2AuthLogoImage(
+                        padding: EdgeInsets.zero,
+                        fit: BoxFit.cover,
+                        fallbackColor: accentColor,
+                        fallbackIconSize: 20,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -330,19 +334,20 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(width: 6),
           ],
           Container(
-            width: 38,
-            height: 38,
+            width: 32,
+            height: 32,
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
+              color: const Color(0xFFEFEFFF),
+              borderRadius: BorderRadius.circular(8),
               border: Border.all(color: AppColors.border, width: 1),
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(9),
+              borderRadius: BorderRadius.circular(7),
               child: B2AuthLogoImage(
-                padding: const EdgeInsets.all(3),
+                padding: EdgeInsets.zero,
+                fit: BoxFit.cover,
                 fallbackColor: accentColor,
-                fallbackIconSize: 24,
+                fallbackIconSize: 20,
               ),
             ),
           ),

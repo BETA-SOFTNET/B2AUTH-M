@@ -515,14 +515,15 @@ class MacOsToolbar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox(
-                    width: 38,
-                    height: 38,
+                    width: 32,
+                    height: 32,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(8),
                       child: const B2AuthLogoImage(
-                        padding: EdgeInsets.all(3),
+                        padding: EdgeInsets.zero,
+                        fit: BoxFit.cover,
                         fallbackColor: MacOsTheme.textPrimary,
-                        fallbackIconSize: 28,
+                        fallbackIconSize: 24,
                       ),
                     ),
                   ),
