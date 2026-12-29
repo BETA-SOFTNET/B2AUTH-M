@@ -192,6 +192,7 @@ void main() {
     expect(find.byTooltip('Dashboard'), findsOneWidget);
     expect(find.byTooltip('Security'), findsOneWidget);
     expect(find.byTooltip('Profile'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsOneWidget);
     expect(find.byTooltip('Settings'), findsNothing);
     expect(tester.getSize(find.byTooltip('Dashboard')).height, lessThanOrEqualTo(60));
     expect(find.text('Dashboard'), findsNothing);
@@ -199,6 +200,11 @@ void main() {
     expect(find.text('Profile'), findsNothing);
     expect(find.text('MFA'), findsNothing);
     expect(find.text('Admin'), findsOneWidget);
+
+    // Tap top-right Refresh button to trigger background refresh
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
 
     // Switch to Security tab
     await tester.tap(find.byTooltip('Security'));

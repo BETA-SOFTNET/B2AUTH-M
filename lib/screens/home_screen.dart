@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../widgets/b2auth_logo.dart';
-import '../widgets/profile_avatar.dart';
-import '../widgets/profile_overlay.dart';
 import '../core/theme/app_colors.dart';
 import '../core/providers/settings_provider.dart';
 import '../core/providers/account_provider.dart';
@@ -25,7 +23,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0; // Match macOS default tab (Dashboard)
   int _selectedFilterIndex = 0;
-  final GlobalKey _avatarKey = GlobalKey();
+  int _refreshNonce = 0;
+  bool _isRefreshing = false;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
@@ -33,43 +32,49 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final accProvider = context.read<AccountProvider>();
-      final selected = accProvider.selectedAccount;
-      final selectedEmail = selected?.email.trim().toLowerCase() ?? '';
-      final token =
-          selected?.token ??
-          (selectedEmail.isNotEmpty
-              ? LocalStorageService.getString('token_$selectedEmail')
-              : null) ??
-          (selected != null
-              ? LocalStorageService.getAccountToken(selected.id)
-              : null) ??
-          LocalStorageService.getString('access_token') ??
-          '';
-      if (token.isNotEmpty) {
-        accProvider.fetchProfileFromApi(token, targetAccountId: selected?.id);
-      }
+      _fetchActiveProfileInBackground();
     });
   }
 
-  void _showProfileOverlay() {
-    final RenderBox renderBox =
-        _avatarKey.currentContext!.findRenderObject() as RenderBox;
-    final offset = renderBox.localToGlobal(Offset.zero);
+  String _resolveTokenForSelected(AccountProvider accProvider) {
+    final selected = accProvider.selectedAccount;
+    final selectedEmail = selected?.email.trim().toLowerCase() ?? '';
+    return selected?.token ??
+        (selectedEmail.isNotEmpty
+            ? LocalStorageService.getString('token_$selectedEmail')
+            : null) ??
+        (selected != null
+            ? LocalStorageService.getAccountToken(selected.id)
+            : null) ??
+        LocalStorageService.getString('access_token') ??
+        '';
+  }
 
-    showDialog(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.05),
-      builder: (context) => Stack(
-        children: [
-          Positioned(
-            top: offset.dy + renderBox.size.height + 12,
-            right: 20,
-            child: const ProfileOverlay(),
-          ),
-        ],
-      ),
-    );
+  Future<void> _fetchActiveProfileInBackground() async {
+    final accProvider = context.read<AccountProvider>();
+    final selected = accProvider.selectedAccount;
+    final token = _resolveTokenForSelected(accProvider);
+    if (token.isNotEmpty) {
+      await accProvider.fetchProfileFromApi(
+        token,
+        targetAccountId: selected?.id,
+      );
+    }
+  }
+
+  Future<void> _refreshAppInBackground() async {
+    if (_isRefreshing) return;
+    setState(() {
+      _isRefreshing = true;
+      _refreshNonce++;
+    });
+    try {
+      await _fetchActiveProfileInBackground();
+    } finally {
+      if (mounted) {
+        setState(() => _isRefreshing = false);
+      }
+    }
   }
 
   @override
@@ -81,13 +86,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final settings = context.watch<SettingsProvider>();
     final pages = [
       DashboardPage(
+        key: ValueKey<String>('dash_$_refreshNonce'),
         selectedFilterIndex: _selectedFilterIndex,
         onSwitchTab: (index) => setState(() => _selectedIndex = index),
       ),
       SecurityPage(
+        key: ValueKey<String>('sec_$_refreshNonce'),
         onSwitchTab: (index) => setState(() => _selectedIndex = index),
       ),
       ProfilePage(
+        key: ValueKey<String>('prof_$_refreshNonce'),
         onSwitchTab: (index) => setState(() => _selectedIndex = index),
       ),
     ];
@@ -300,8 +308,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildTopBar(Color accentColor) {
-    final accountProvider = context.watch<AccountProvider>();
-
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
@@ -359,23 +365,26 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const Spacer(),
-          GestureDetector(
-            key: _avatarKey,
-            onTap: _showProfileOverlay,
-            child: Container(
-              padding: const EdgeInsets.all(1.5),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.border, width: 1),
-              ),
-              child: ProfileAvatar(
-                letter:
-                    accountProvider.selectedAccount?.avatarLetter ?? 'R',
-                imageUrl: accountProvider.selectedAccount?.avatarUrl,
-                imagePath:
-                    accountProvider.selectedAccount?.profileImagePath,
-                size: 34,
-              ),
+          Tooltip(
+            message: 'Refresh',
+            child: IconButton(
+              onPressed: _isRefreshing ? null : _refreshAppInBackground,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              icon: _isRefreshing
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.primary,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.refresh_rounded,
+                      color: AppColors.textPrimary,
+                      size: 22,
+                    ),
             ),
           ),
         ],
