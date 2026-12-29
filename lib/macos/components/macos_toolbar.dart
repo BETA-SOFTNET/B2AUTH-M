@@ -64,7 +64,7 @@ class MacOsToolbar extends StatelessWidget {
                         imagePath: user?.profileImagePath,
                         size: 58,
                         backgroundColor: user?.isBusiness == true
-                            ? const Color(0xFF350DB8)
+                            ? const Color(0xFF2F02BF)
                             : const Color(0xFF6B46C1),
                       ),
                       const SizedBox(height: 12),
@@ -109,7 +109,7 @@ class MacOsToolbar extends StatelessWidget {
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 color: user?.isBusiness == true
-                                    ? const Color(0xFF6366F1)
+                                    ? const Color(0xFF2F02BF)
                                     : const Color(0xFF475569),
                                 letterSpacing: 0.3,
                               ),
@@ -242,7 +242,7 @@ class MacOsToolbar extends StatelessWidget {
                                             imagePath: otherAcc.profileImagePath,
                                             size: 32,
                                             backgroundColor: otherAcc.isBusiness
-                                                ? const Color(0xFF350DB8)
+                                                ? const Color(0xFF2F02BF)
                                                 : const Color(0xFF6B46C1),
                                           ),
                                           const SizedBox(width: 10),
@@ -284,7 +284,7 @@ class MacOsToolbar extends StatelessWidget {
                                                       fontSize: 9,
                                                       fontWeight: FontWeight.w700,
                                                       color: otherAcc.isBusiness
-                                                          ? const Color(0xFF6366F1)
+                                                          ? const Color(0xFF2F02BF)
                                                           : const Color(0xFF475569),
                                                       letterSpacing: 0.3,
                                                     ),

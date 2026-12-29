@@ -106,7 +106,7 @@ class _LegalDocumentsPageState extends State<LegalDocumentsPage> {
                                 style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF4F46E5),
+                                  color: Color(0xFF2F02BF),
                                   letterSpacing: 0.7,
                                 ),
                               ),
@@ -209,7 +209,7 @@ class _LegalDocumentsPageState extends State<LegalDocumentsPage> {
                     child: const B2AuthLogoImage(
                       padding: EdgeInsets.zero,
                       fit: BoxFit.cover,
-                      fallbackColor: Color(0xFF2563EB),
+                      fallbackColor: Color(0xFF2F02BF),
                       fallbackIconSize: 18,
                     ),
                   ),
@@ -291,7 +291,7 @@ class _LegalDocumentsPageState extends State<LegalDocumentsPage> {
             fontSize: isCompact ? 12 : 13.5,
             fontWeight: FontWeight.w600,
             color: isActive
-                ? const Color(0xFF4F46E5)
+                ? const Color(0xFF2F02BF)
                 : const Color(0xFF475569),
           ),
         ),

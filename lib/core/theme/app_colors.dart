@@ -6,9 +6,9 @@ class AppColors {
   static const Color lightShadow = Colors.white;
   static const Color darkShadow = Color(0xFFE2E8F0);
 
-  // Brand Colors
-  static const Color primary = Color(0xFF350DB8);
-  static const Color accent = Color(0xFF5B35D5);
+  // Brand Colors (B2Auth inner logo color #2F02BF)
+  static const Color primary = Color(0xFF2F02BF);
+  static const Color accent = Color(0xFF5228D9);
 
   // Basic Colors
   static const Color white = Colors.white;
@@ -35,7 +35,7 @@ class AppColors {
 
   // Gradients for premium accents (used sparingly in Neomorphism)
   static const List<Color> mainGradient = [
-    Color(0xFF350DB8),
-    Color(0xFF5B35D5),
+    Color(0xFF2F02BF),
+    Color(0xFF5228D9),
   ];
 }

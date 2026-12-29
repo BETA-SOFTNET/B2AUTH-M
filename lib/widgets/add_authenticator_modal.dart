@@ -102,7 +102,7 @@ class _AddAuthenticatorModalState extends State<AddAuthenticatorModal> {
                     child: const Icon(
                       Icons.shield_outlined,
                       size: 22,
-                      color: Color(0xFF4F46E5),
+                      color: Color(0xFF2F02BF),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -168,7 +168,7 @@ class _AddAuthenticatorModalState extends State<AddAuthenticatorModal> {
                               child: const Icon(
                                 Icons.dialpad_rounded,
                                 size: 24,
-                                color: Color(0xFF6366F1),
+                                color: Color(0xFF2F02BF),
                               ),
                             ),
                             const SizedBox(height: 10),

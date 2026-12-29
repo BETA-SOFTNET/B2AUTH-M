@@ -175,7 +175,7 @@ class _Disable2FaDialogState extends State<Disable2FaDialog> {
                       ),
                       child: const Icon(
                         Icons.verified_user_outlined,
-                        color: Color(0xFF4F46E5),
+                        color: Color(0xFF2F02BF),
                         size: 20,
                       ),
                     ),
@@ -290,7 +290,7 @@ class _Disable2FaDialogState extends State<Disable2FaDialog> {
                           border: Border.all(
                             color: _inlineError != null
                                 ? const Color(0xFFEF4444)
-                                : const Color(0xFF6366F1),
+                                : const Color(0xFF2F02BF),
                             width: 1.5,
                           ),
                         ),
@@ -491,7 +491,7 @@ class _MethodTabButton extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: isSelected
               ? const LinearGradient(
-                  colors: [Color(0xFF350DB8), Color(0xFF5B35D5)],
+                  colors: [Color(0xFF2F02BF), Color(0xFF5228D9)],
                 )
               : null,
           color: isSelected ? null : Colors.transparent,

@@ -852,7 +852,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                               child: const Icon(
                                 Icons.shield_outlined,
                                 size: 20,
-                                color: Color(0xFF6366F1),
+                                color: Color(0xFF2F02BF),
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -929,7 +929,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                                         child: const Icon(
                                           Icons.dialpad_rounded,
                                           size: 24,
-                                          color: Color(0xFF6366F1),
+                                          color: Color(0xFF2F02BF),
                                         ),
                                       ),
                                       const SizedBox(height: 10),
@@ -1801,7 +1801,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
                               ),
                               child: const Icon(
                                 Icons.security_rounded,
-                                color: Color(0xFF6366F1),
+                                color: Color(0xFF2F02BF),
                                 size: 18,
                               ),
                             ),

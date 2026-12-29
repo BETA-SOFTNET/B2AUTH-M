@@ -127,7 +127,7 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
                       imageUrl: selectedUser.effectiveAvatarUrl ?? selectedUser.avatarUrl,
                       imagePath: selectedUser.profileImagePath,
                       size: 44,
-                      backgroundColor: selectedUser.isBusiness ? const Color(0xFF350DB8) : const Color(0xFF6B46C1),
+                      backgroundColor: selectedUser.isBusiness ? const Color(0xFF2F02BF) : const Color(0xFF6B46C1),
                     ),
                     const SizedBox(width: 16),
                     Expanded(
@@ -401,7 +401,7 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
   ) {
     final bool isCurrent = acc.id == selectedUser.id;
     final bool isBusiness = acc.isBusiness;
-    final Color avatarBg = isBusiness ? const Color(0xFF350DB8) : const Color(0xFF6B46C1);
+    final Color avatarBg = isBusiness ? const Color(0xFF2F02BF) : const Color(0xFF6B46C1);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -423,7 +423,7 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
               if (isCurrent)
                 Container(
                   width: 4,
-                  color: const Color(0xFF4F46E5),
+                  color: const Color(0xFF2F02BF),
                 ),
               Expanded(
                 child: MouseRegion(
@@ -484,7 +484,7 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
                                           style: TextStyle(
                                             fontSize: 10,
                                             fontWeight: FontWeight.w800,
-                                            color: Color(0xFF4F46E5),
+                                            color: Color(0xFF2F02BF),
                                             letterSpacing: 0.6,
                                           ),
                                         ),
@@ -523,7 +523,7 @@ class _MacOsDashboardViewState extends State<MacOsDashboardView> {
                             child: Icon(
                               Icons.arrow_forward_ios_rounded,
                               size: 13,
-                              color: isCurrent ? const Color(0xFF4F46E5) : MacOsTheme.textTertiary,
+                              color: isCurrent ? const Color(0xFF2F02BF) : MacOsTheme.textTertiary,
                             ),
                           ),
                         ],

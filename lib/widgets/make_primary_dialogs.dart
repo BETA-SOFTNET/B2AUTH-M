@@ -6,7 +6,7 @@ import '../core/models/user_account.dart';
 /// Custom Painter for the exact Crown icon shown in Image 2
 class CrownPainter extends CustomPainter {
   final Color color;
-  const CrownPainter({this.color = const Color(0xFF4F46E5)});
+  const CrownPainter({this.color = const Color(0xFF2F02BF)});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -90,7 +90,7 @@ class MakePrimaryButton extends StatelessWidget {
             children: [
               CustomPaint(
                 size: Size(iconSize ?? 15, (iconSize ?? 15) * 0.85),
-                painter: const CrownPainter(color: Color(0xFF4F46E5)),
+                painter: const CrownPainter(color: Color(0xFF2F02BF)),
               ),
               const SizedBox(width: 7),
               Text(
@@ -98,7 +98,7 @@ class MakePrimaryButton extends StatelessWidget {
                 style: TextStyle(
                   fontSize: fontSize ?? 12,
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFF4F46E5),
+                  color: const Color(0xFF2F02BF),
                   letterSpacing: 0.2,
                 ),
               ),
@@ -188,7 +188,7 @@ class _MakePrimaryFlowDialogState extends State<MakePrimaryFlowDialog> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('GSTIN "$gstin" submitted for verification'),
-        backgroundColor: const Color(0xFF4F46E5),
+        backgroundColor: const Color(0xFF2F02BF),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
@@ -208,7 +208,7 @@ class _MakePrimaryFlowDialogState extends State<MakePrimaryFlowDialog> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Organization PAN "$pan" submitted for verification'),
-        backgroundColor: const Color(0xFF4F46E5),
+        backgroundColor: const Color(0xFF2F02BF),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
@@ -382,7 +382,7 @@ class _MakePrimaryFlowDialogState extends State<MakePrimaryFlowDialog> {
         // Option 1: Sole Proprietorship
         _buildTypeCard(
           icon: Icons.person_outline_rounded,
-          iconBgColor: const Color(0xFF6366F1), // Purple
+          iconBgColor: const Color(0xFF2F02BF), // Purple
           title: 'Sole Proprietorship',
           subtitle: 'For individual business owners & freelancers (Requires GSTIN)',
           onTap: () {
@@ -396,7 +396,7 @@ class _MakePrimaryFlowDialogState extends State<MakePrimaryFlowDialog> {
         // Option 2: Organization
         _buildTypeCard(
           icon: Icons.domain_rounded,
-          iconBgColor: const Color(0xFF2563EB), // Blue
+          iconBgColor: const Color(0xFF2F02BF), // Blue
           title: 'Organization',
           subtitle: 'For registered companies, LLPs, etc. (Requires PAN)',
           onTap: () {
@@ -485,7 +485,7 @@ class _MakePrimaryFlowDialogState extends State<MakePrimaryFlowDialog> {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: const [
-            Icon(Icons.verified_user_outlined, color: Color(0xFF4F46E5), size: 20),
+            Icon(Icons.verified_user_outlined, color: Color(0xFF2F02BF), size: 20),
             SizedBox(width: 8),
             Flexible(
               child: Text(
@@ -559,7 +559,7 @@ class _MakePrimaryFlowDialogState extends State<MakePrimaryFlowDialog> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+              borderSide: const BorderSide(color: Color(0xFF2F02BF), width: 1.5),
             ),
             errorText: _gstinError,
           ),
@@ -573,7 +573,7 @@ class _MakePrimaryFlowDialogState extends State<MakePrimaryFlowDialog> {
           child: ElevatedButton(
             onPressed: _onGstinSubmit,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4F46E5),
+              backgroundColor: const Color(0xFF2F02BF),
               foregroundColor: Colors.white,
               elevation: 0,
               shape: RoundedRectangleBorder(
@@ -605,7 +605,7 @@ class _MakePrimaryFlowDialogState extends State<MakePrimaryFlowDialog> {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: const [
-            Icon(Icons.verified_user_outlined, color: Color(0xFF4F46E5), size: 20),
+            Icon(Icons.verified_user_outlined, color: Color(0xFF2F02BF), size: 20),
             SizedBox(width: 8),
             Flexible(
               child: Text(
@@ -683,7 +683,7 @@ class _MakePrimaryFlowDialogState extends State<MakePrimaryFlowDialog> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+                    borderSide: const BorderSide(color: Color(0xFF2F02BF), width: 1.5),
                   ),
                   errorText: _panError,
                 ),
@@ -749,7 +749,7 @@ class _MakePrimaryFlowDialogState extends State<MakePrimaryFlowDialog> {
           child: ElevatedButton(
             onPressed: _onPanSubmit,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4F46E5),
+              backgroundColor: const Color(0xFF2F02BF),
               foregroundColor: Colors.white,
               elevation: 0,
               shape: RoundedRectangleBorder(

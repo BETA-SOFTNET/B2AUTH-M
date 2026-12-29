@@ -106,13 +106,9 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             if (_selectedIndex != 2) _buildTopBar(settings.accentColor),
             Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                child: IndexedStack(
-                  key: ValueKey<int>(_selectedIndex),
-                  index: _selectedIndex,
-                  children: pages,
-                ),
+              child: IndexedStack(
+                index: _selectedIndex,
+                children: pages,
               ),
             ),
           ],
@@ -211,7 +207,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? const Color(0xFFF3F0FF)
+                                  ? const Color(0xFFEDE6FD)
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -230,7 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     item.icon,
                                     size: 18,
                                     color: isSelected
-                                        ? const Color(0xFF350DB8)
+                                        ? const Color(0xFF2F02BF)
                                         : const Color(0xFF475569),
                                   ),
                                 ),
@@ -245,7 +241,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           ? FontWeight.w700
                                           : FontWeight.w600,
                                       color: isSelected
-                                          ? const Color(0xFF350DB8)
+                                          ? const Color(0xFF2F02BF)
                                           : const Color(0xFF0F172A),
                                     ),
                                   ),

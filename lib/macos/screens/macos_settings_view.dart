@@ -576,7 +576,7 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
                 ),
                 child: const Icon(
                   Icons.settings_outlined,
-                  color: Color(0xFF7C3AED),
+                  color: Color(0xFF2F02BF),
                   size: 20,
                 ),
               ),
@@ -646,7 +646,7 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
                         width: 4,
                         height: 4,
                         decoration: const BoxDecoration(
-                          color: Color(0xFF6366F1),
+                          color: Color(0xFF2F02BF),
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -654,7 +654,7 @@ class _MacOsSettingsViewState extends State<MacOsSettingsView> {
                     const Icon(
                       Icons.settings_outlined,
                       size: 34,
-                      color: Color(0xFF7C3AED),
+                      color: Color(0xFF2F02BF),
                     ),
                   ],
                 ),

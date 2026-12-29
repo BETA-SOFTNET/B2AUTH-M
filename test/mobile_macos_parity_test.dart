@@ -213,6 +213,13 @@ void main() {
     expect(find.text('Sign out of this account'), findsOneWidget);
     expect(find.text('Sign out of all accounts'), findsOneWidget);
 
+    // Rapidly switch between all tabs to ensure no InheritedElement assertion
+    for (final tooltip in ['Dashboard', 'Security', 'Profile', 'Security', 'Dashboard', 'Profile']) {
+      await tester.tap(find.byTooltip(tooltip));
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await tester.pumpAndSettle();
+
     // Tapping Settings icon inside Profile opens Settings as a separate page
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();

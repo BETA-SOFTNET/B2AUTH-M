@@ -280,7 +280,7 @@ class _Enable2FaDialogState extends State<Enable2FaDialog> {
                     children: [
                       const Icon(
                         Icons.verified_user_outlined,
-                        color: Color(0xFF4F46E5),
+                        color: Color(0xFF2F02BF),
                         size: 20,
                       ),
                       const SizedBox(width: 8),
@@ -481,7 +481,7 @@ class _Enable2FaDialogState extends State<Enable2FaDialog> {
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
                           color: _codeFocusNode.hasFocus
-                              ? const Color(0xFF4F46E5)
+                              ? const Color(0xFF2F02BF)
                               : const Color(0xFFCBD5E1),
                           width: _codeFocusNode.hasFocus ? 1.5 : 1,
                         ),
@@ -545,7 +545,7 @@ class _Enable2FaDialogState extends State<Enable2FaDialog> {
                           child: const Text(
                             'Cancel',
                             style: TextStyle(
-                              color: Color(0xFF4F46E5),
+                              color: Color(0xFF2F02BF),
                               fontWeight: FontWeight.w600,
                               fontSize: 13.5,
                             ),
@@ -562,7 +562,7 @@ class _Enable2FaDialogState extends State<Enable2FaDialog> {
                                 ? null
                                 : _submitVerification,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF4F46E5),
+                              backgroundColor: const Color(0xFF2F02BF),
                               disabledBackgroundColor: const Color(0xFFD1D5DB),
                               foregroundColor: Colors.white,
                               disabledForegroundColor: Colors.white,
