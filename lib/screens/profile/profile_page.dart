@@ -12,7 +12,6 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/platform_utils.dart';
 import '../../macos/theme/macos_theme.dart';
 import '../../manage_account_api_bundle/screens/manage_account_screen.dart';
-import '../../services/location_provider.dart';
 import '../../widgets/profile_avatar.dart';
 import '../auth/login_screen.dart';
 import '../auth/notifiers/auth_notifier.dart';
@@ -198,21 +197,6 @@ class _ProfilePageState extends State<ProfilePage> {
     return uniqueMap.values.toList();
   }
 
-  String _resolveLocationLabel() {
-    try {
-      final loc = context.watch<LocationProvider>().location;
-      if (loc != null) {
-        final city = loc.city.trim();
-        if (city.isNotEmpty) return city;
-        final street = loc.streetAddress?.trim() ?? '';
-        if (street.isNotEmpty) return street;
-      }
-    } catch (_) {
-      // LocationProvider may be omitted in isolated widget tests.
-    }
-    return '';
-  }
-
   @override
   Widget build(BuildContext context) {
     final accountProvider = context.watch<AccountProvider>();
@@ -225,7 +209,6 @@ class _ProfilePageState extends State<ProfilePage> {
     }
 
     final uniqueAccounts = _uniqueAccounts(accountProvider.accounts, user);
-    final locationLabel = _resolveLocationLabel();
 
     return ColoredBox(
       color: _pageBg,
@@ -356,38 +339,6 @@ class _ProfilePageState extends State<ProfilePage> {
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
-                      if (!_accountsExpanded && locationLabel.isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.location_on_outlined,
-                                color: Colors.white,
-                                size: 15,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                locationLabel,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
                       if (_accountsExpanded && uniqueAccounts.isNotEmpty) ...[
                         const SizedBox(height: 18),
                         Divider(
