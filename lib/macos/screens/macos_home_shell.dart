@@ -153,6 +153,7 @@ class _MacOsHomeShellState extends State<MacOsHomeShell> {
                           ),
                           MacOsSecurityView(
                             key: ValueKey('sec_$activeId'),
+                            isActive: _selectedTabIndex == 1,
                           ),
                           MacOsSettingsView(
                             key: ValueKey('sett_$activeId'),

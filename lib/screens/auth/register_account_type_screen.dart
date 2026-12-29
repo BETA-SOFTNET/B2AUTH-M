@@ -1097,6 +1097,7 @@ class _RegisterAccountTypeScreenState
   }
 
   void _handleChildBack() {
+    FocusManager.instance.primaryFocus?.unfocus();
     if (_currentChildStep == 'password') {
       setState(() => _currentChildStep = 'mobile-verify');
     } else if (_currentChildStep == 'mobile-verify') {
@@ -2567,6 +2568,7 @@ class _RegisterAccountTypeScreenState
         _childLastNameError == null &&
         _childDobError == null &&
         _childBannerError == null) {
+      FocusManager.instance.primaryFocus?.unfocus();
       setState(() {
         _currentChildStep = 'parent-email';
         _childStep = 2;
@@ -2588,6 +2590,7 @@ class _RegisterAccountTypeScreenState
     try {
       await AuthRepository.sendParentOtp(email);
       if (!mounted) return;
+      FocusManager.instance.primaryFocus?.unfocus();
       setState(() {
         _isSendingParentOtp = false;
         _currentChildStep = 'parent-otp';
@@ -2928,6 +2931,7 @@ class _RegisterAccountTypeScreenState
           ),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
           child: TextField(
+            key: ObjectKey(controller),
             controller: controller,
             obscureText: obscureText,
             keyboardType: keyboardType,

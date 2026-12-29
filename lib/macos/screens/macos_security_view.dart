@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/network/api_client.dart';
 import '../../core/providers/account_provider.dart';
 import '../../core/providers/security_provider.dart';
 import '../../core/services/auth_api_service.dart';
@@ -16,7 +17,8 @@ import '../../widgets/enable_2fa_dialog.dart';
 import '../theme/macos_theme.dart';
 
 class MacOsSecurityView extends StatefulWidget {
-  const MacOsSecurityView({super.key});
+  final bool isActive;
+  const MacOsSecurityView({super.key, this.isActive = true});
 
   @override
   State<MacOsSecurityView> createState() => _MacOsSecurityViewState();
@@ -45,6 +47,14 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _syncForSelectedAccountIfChanged();
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant MacOsSecurityView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) {
+      _fetchSecurityDataFromApi();
+    }
   }
 
   String _authenticatorCacheKey() {
@@ -136,28 +146,57 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
     if (token.isEmpty) return;
 
     try {
-      // 0. Sync 2-Step Verification state from GET /users/me
-      try {
-        final meRes = await UserProfileApiService().fetchCurrentUser(
-          accessToken: token,
-        );
-        if (mounted && meRes.success) {
-          final is2faEnabled = SecurityApiService.parseTwoFactorEnabled(
-            meRes.data,
-          );
-          if (is2faEnabled != null) {
-            context.read<SecurityProvider>().sync2FAStatus(is2faEnabled);
-          }
-        }
-      } catch (_) {}
+      // Fetch all 4 security endpoints in parallel with the latest token
+      final latestToken = _resolveAccessToken();
+      final effectiveToken = latestToken.isNotEmpty ? latestToken : token;
 
-      // 1. Fetch active user sessions: GET /auth/sessions
-      final response = await _securityApiService.fetchActiveSessions(token);
-      if (response.success) {
+      final results = await Future.wait<ApiResponse>([
+        UserProfileApiService().fetchCurrentUser(accessToken: effectiveToken),
+        _securityApiService.fetchActiveSessions(effectiveToken),
+        _securityApiService.fetchExternalSessions(effectiveToken),
+        _securityApiService.fetch2FaAccounts(effectiveToken),
+      ]);
+      if (!mounted) return;
+
+      final meRes = results[0];
+      var response = results[1];
+      var extResponse = results[2];
+      final twoFaAccs = results[3];
+
+      // 0. Sync 2-Step Verification state from GET /users/me
+      if (meRes.success) {
+        final is2faEnabled = SecurityApiService.parseTwoFactorEnabled(
+          meRes.data,
+        );
+        if (is2faEnabled != null) {
+          context.read<SecurityProvider>().sync2FAStatus(is2faEnabled);
+        }
+      }
+
+      // Retry sessions/external once with fresh token if they failed
+      if (!response.success || !extResponse.success) {
+        final retryToken = _resolveAccessToken();
+        final tok = retryToken.isNotEmpty ? retryToken : effectiveToken;
+        if (!response.success) {
+          debugPrint(
+            '[MacOsSecurityView] fetchActiveSessions failed (${response.statusCode}): ${response.message}; retrying',
+          );
+          response = await _securityApiService.fetchActiveSessions(tok);
+        }
+        if (!extResponse.success) {
+          debugPrint(
+            '[MacOsSecurityView] fetchExternalSessions failed (${extResponse.statusCode}): ${extResponse.message}; retrying',
+          );
+          extResponse = await _securityApiService.fetchExternalSessions(tok);
+        }
         if (!mounted) return;
+      }
+
+      // 1. Parse active user sessions: GET /auth/sessions
+      if (response.success) {
         final sessionList = _extractList(
           response.data,
-          const ['sessions', 'activeSessions', 'items'],
+          const ['sessions', 'activeSessions', 'data', 'items'],
         );
         setState(() {
           _devices = sessionList.whereType<Map>().map<Map<String, dynamic>>((s) {
@@ -202,15 +241,11 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
         });
       }
 
-      // 2. Fetch external third-party sessions: GET /auth/sessions/external
-      final extResponse = await _securityApiService.fetchExternalSessions(
-        token,
-      );
+      // 2. Parse external third-party sessions: GET /auth/sessions/external
       if (extResponse.success) {
-        if (!mounted) return;
         final extList = _extractList(
           extResponse.data,
-          const ['externalSessions', 'sessions', 'apps', 'items'],
+          const ['externalSessions', 'sessions', 'apps', 'data', 'items'],
         );
         setState(() {
           _externalApps = extList.whereType<Map>().map<Map<String, dynamic>>((e) {
@@ -249,8 +284,7 @@ class _MacOsSecurityViewState extends State<MacOsSecurityView> {
         });
       }
 
-      // 3. Fetch 2FA cloud accounts: GET /users/2fa/accounts
-      final twoFaAccs = await _securityApiService.fetch2FaAccounts(token);
+      // 3. Parse 2FA cloud accounts: GET /users/2fa/accounts
       if (twoFaAccs.success) {
         if (!mounted) return;
         final list = _extractList(

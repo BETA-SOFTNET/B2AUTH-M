@@ -6,7 +6,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart' as prov;
+import 'package:b2auth/core/providers/account_provider.dart' as b2auth_acc;
+import 'package:b2auth/core/providers/security_provider.dart';
+import 'package:b2auth/core/services/local_storage_service.dart';
+import 'package:b2auth/core/services/security_api_service.dart';
 import 'package:b2auth/core/utils/platform_utils.dart';
+import 'package:b2auth/widgets/disable_2fa_dialog.dart';
+import 'package:b2auth/widgets/enable_2fa_dialog.dart';
 import '../core/network/api_exception.dart';
 import '../core/network/token_service.dart';
 import '../core/widgets/avatar_widget.dart';
@@ -16,7 +23,6 @@ import '../data/repositories/subscription_repository.dart';
 import '../data/repositories/user_repository.dart';
 import '../data/providers/settings_provider.dart';
 import '../models/account_model.dart';
-import '../models/two_factor_model.dart';
 import 'package:b2auth/standalone_macos_storage/pages/macos_storage_page.dart';
 import 'package:b2auth/standalone_macos_storage/core/network/token_service.dart'
     as storage_token;
@@ -86,7 +92,6 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
   bool _isLoadingSubscription = false;
 
   // Section 3: 2FA & Security state
-  bool _is2faLoading = false;
   bool _isVerifyingEmail = false;
 
   // Section 5.1 & 5.3: Connected Mail Accounts state
@@ -478,388 +483,115 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     );
   }
 
-  /// Open 2FA Setup or Management Dialog (POST /api/users/2fa/setup, POST /api/users/2fa/disable)
-  void _open2FAManagement(bool isDark, bool is2Fa) async {
-    if (is2Fa) {
-      final confirm = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: isDark ? const Color(0xFF24272B) : Colors.white,
-          title: const Text('Two-Factor Authentication'),
-          content: const Text(
-            'Two-factor authentication is currently enabled for your account. Would you like to disable it?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
-              child: const Text('Disable 2FA'),
-            ),
-          ],
-        ),
-      );
+  Future<({String token, String email})> _resolveB2AuthCredentials() async {
+    final activeAcc = ref.read(activeAccountProvider);
+    String email = activeAcc.email.trim();
+    if (email.isEmpty) {
+      email = (widget.accountEmail ?? '').trim();
+    }
 
-      if (confirm == true) {
-        setState(() => _is2faLoading = true);
-        try {
-          final res = await ref.read(settingsProvider.notifier).disable2FA();
-          if (mounted) {
-            if (res.success) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Two-factor authentication disabled.'),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            } else {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(res.message ?? 'Failed to disable 2FA'),
-                  backgroundColor: Colors.redAccent,
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            }
-          }
-        } finally {
-          if (mounted) setState(() => _is2faLoading = false);
+    String token = '';
+    try {
+      final b2Account = prov.Provider.of<b2auth_acc.AccountProvider>(
+        context,
+        listen: false,
+      ).selectedAccount;
+      if (b2Account != null) {
+        if (email.isEmpty) email = b2Account.email.trim();
+        if (email.isEmpty ||
+            b2Account.email.trim().toLowerCase() == email.toLowerCase()) {
+          token = b2Account.token ?? '';
         }
       }
-    } else {
-      setState(() => _is2faLoading = true);
-      try {
-        final res = await ref.read(settingsProvider.notifier).setup2FA();
-        if (mounted) {
-          setState(() => _is2faLoading = false);
-          if (res.success && res.data != null) {
-            _show2FASetupDialog(isDark, res.data!);
-          } else {
+    } catch (_) {
+      // AccountProvider may not be in the tree in isolated bundle tests.
+    }
+
+    final lowerEmail = email.toLowerCase();
+    if (token.isEmpty && lowerEmail.isNotEmpty) {
+      token = LocalStorageService.getString('token_$lowerEmail') ?? '';
+    }
+    if (token.isEmpty) {
+      token = (await TokenService.getAccessToken(
+            lowerEmail.isNotEmpty ? lowerEmail : null,
+          )) ??
+          '';
+    }
+    if (token.isEmpty) {
+      token = LocalStorageService.getString('access_token') ?? '';
+    }
+    return (token: token, email: email);
+  }
+
+  /// Opens the shared B2Auth 2-Step Verification setup / disable flow.
+  void _open2FAManagement(bool isDark, bool is2Fa) async {
+    final creds = await _resolveB2AuthCredentials();
+    if (!mounted) return;
+
+    if (creds.token.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Session expired. Please sign in again.'),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final securityApiService = SecurityApiService();
+
+    if (is2Fa) {
+      Disable2FaDialog.show(
+        context,
+        securityApiService: securityApiService,
+        accessToken: creds.token,
+        onDisabled: (message) {
+          try {
+            prov.Provider.of<SecurityProvider>(
+              context,
+              listen: false,
+            ).toggle2FA(false);
+          } catch (_) {}
+          ref.read(settingsProvider.notifier).loadAllSettings(force: true);
+          if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(res.message ?? 'Failed to initialize 2FA setup'),
-                backgroundColor: Colors.redAccent,
+                content: Text(message),
                 behavior: SnackBarBehavior.floating,
               ),
             );
           }
-        }
-      } catch (e) {
-        if (mounted) {
-          setState(() => _is2faLoading = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error initializing 2FA: $e'),
-              backgroundColor: Colors.redAccent,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
-      }
-    }
-  }
-
-  void _show2FASetupDialog(bool isDark, TwoFactorSetupData data) {
-    final controllers = List.generate(6, (_) => TextEditingController());
-    final focusNodes = List.generate(6, (_) => FocusNode());
-    bool isVerifying = false;
-    String? errorMessage;
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogCtx) {
-        return StatefulBuilder(
-          builder: (ctx, setDialogState) {
-            final surfaceColor = isDark
-                ? const Color(0xFF1E293B)
-                : Colors.white;
-            return Dialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              backgroundColor: surfaceColor,
-              insetPadding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 24,
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: Padding(
-                  padding: EdgeInsets.all(
-        MediaQuery.of(context).size.width < 600 ? 16 : 24,
-      ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.security_rounded,
-                              color: Color(0xFF1A73E8),
-                              size: 24,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                'Set Up 2-Step Verification',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  color: isDark
-                                      ? Colors.white
-                                      : const Color(0xFF202124),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            IconButton(
-                              constraints: const BoxConstraints(),
-                              padding: EdgeInsets.zero,
-                              icon: const Icon(Icons.close_rounded, size: 20),
-                              onPressed: () => Navigator.pop(dialogCtx),
-                            ),
-                          ],
-                        ),
-                        const Divider(height: 24),
-                        Text(
-                          'Add your Bnx mail account to an authenticator app (such as Google Authenticator or Authy) using the secret key below:',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: isDark
-                                ? Colors.white70
-                                : const Color(0xFF5F6368),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        if (data.secret != null && data.secret!.isNotEmpty) ...[
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? const Color(0xFF0F172A)
-                                  : const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: isDark
-                                    ? Colors.white12
-                                    : const Color(0xFFCBD5E1),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: SelectableText(
-                                    data.secret!,
-                                    style: const TextStyle(
-                                      fontFamily: 'monospace',
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 1.1,
-                                    ),
-                                  ),
-                                ),
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.copy_rounded,
-                                    size: 18,
-                                    color: Color(0xFF1A73E8),
-                                  ),
-                                  tooltip: 'Copy Key',
-                                  onPressed: () {
-                                    Clipboard.setData(
-                                      ClipboardData(text: data.secret!),
-                                    );
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Secret key copied to clipboard',
-                                        ),
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-                        ],
-                        Text(
-                          'Enter the 6-digit code from your authenticator app:',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: isDark
-                                ? Colors.white70
-                                : const Color(0xFF202124),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Center(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: List.generate(6, (i) {
-                                return Container(
-                                  width: 44,
-                                  height: 52,
-                                  margin: EdgeInsets.only(right: i < 5 ? 8 : 0),
-                                  decoration: BoxDecoration(
-                                    color: isDark
-                                        ? const Color(0xFF0F172A)
-                                        : const Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(
-                                      color: focusNodes[i].hasFocus
-                                          ? const Color(0xFF1A73E8)
-                                          : (isDark
-                                                ? Colors.white12
-                                                : const Color(0xFFE2E8F0)),
-                                      width: focusNodes[i].hasFocus ? 2.0 : 1.0,
-                                    ),
-                                  ),
-                                  child: Center(
-                                    child: TextField(
-                                      controller: controllers[i],
-                                      focusNode: focusNodes[i],
-                                      keyboardType: TextInputType.number,
-                                      textAlign: TextAlign.center,
-                                      maxLength: 1,
-                                      style: TextStyle(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.bold,
-                                        color: isDark
-                                            ? Colors.white
-                                            : const Color(0xFF202124),
-                                      ),
-                                      inputFormatters: [
-                                        FilteringTextInputFormatter.digitsOnly,
-                                      ],
-                                      decoration: const InputDecoration(
-                                        counterText: '',
-                                        border: InputBorder.none,
-                                        isDense: true,
-                                        contentPadding: EdgeInsets.zero,
-                                      ),
-                                      onChanged: (val) {
-                                        if (val.isNotEmpty && i < 5) {
-                                          focusNodes[i + 1].requestFocus();
-                                        } else if (val.isEmpty && i > 0) {
-                                          focusNodes[i - 1].requestFocus();
-                                        }
-                                        setDialogState(
-                                          () => errorMessage = null,
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                );
-                              }),
-                            ),
-                          ),
-                        ),
-                        if (errorMessage != null) ...[
-                          const SizedBox(height: 12),
-                          Text(
-                            errorMessage!,
-                            style: const TextStyle(
-                              color: Colors.redAccent,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 24),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 44,
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF1A73E8),
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            onPressed: isVerifying
-                                ? null
-                                : () async {
-                                    final code = controllers
-                                        .map((c) => c.text)
-                                        .join();
-                                    if (code.length < 6) {
-                                      setDialogState(() {
-                                        errorMessage =
-                                            'Please enter the full 6-digit code';
-                                      });
-                                      return;
-                                    }
-                                    setDialogState(() {
-                                      isVerifying = true;
-                                      errorMessage = null;
-                                    });
-                                    final res = await ref
-                                        .read(settingsProvider.notifier)
-                                        .verify2FA(code);
-                                    if (res.success) {
-                                      if (dialogCtx.mounted) {
-                                        Navigator.pop(dialogCtx);
-                                      }
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Two-factor authentication enabled successfully!',
-                                            ),
-                                            backgroundColor: Color(0xFF1E8E3E),
-                                            behavior: SnackBarBehavior.floating,
-                                          ),
-                                        );
-                                      }
-                                    } else {
-                                      setDialogState(() {
-                                        isVerifying = false;
-                                        errorMessage =
-                                            res.message ??
-                                            'Verification failed';
-                                      });
-                                    }
-                                  },
-                            child: isVerifying
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Text('Verify & Enable'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+        },
+      );
+    } else {
+      Enable2FaDialog.show(
+        context,
+        securityApiService: securityApiService,
+        accessToken: creds.token,
+        accountEmail: creds.email,
+        requireApiSuccess: true,
+        onEnabled: () {
+          try {
+            prov.Provider.of<SecurityProvider>(
+              context,
+              listen: false,
+            ).enable2FA();
+          } catch (_) {}
+          ref.read(settingsProvider.notifier).loadAllSettings(force: true);
+        },
+        onFeedback: (message) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(message),
+                behavior: SnackBarBehavior.floating,
               ),
             );
-          },
-        );
-      },
-    );
+          }
+        },
+      );
+    }
   }
 
   Future<void> _loadProfileSettings([String? accountEmail]) async {
@@ -3488,16 +3220,7 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                                 ),
                               ),
                               const SizedBox(width: 12),
-                              if (_is2faLoading)
-                                const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              else
-                                Builder(
+                              Builder(
                                   builder: (context) {
                                     final is2Fa =
                                         ref
@@ -3523,7 +3246,7 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                                         style: const TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w500,
-                                          color: Color(0xFF1A73E8),
+                                          color: Color(0xFF2F02BF),
                                         ),
                                       ),
                                     );
